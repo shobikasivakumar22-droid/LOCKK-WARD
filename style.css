@@ -1,30 +1,25 @@
 /* ==========================================================================
-   LOCKED WARD — Phase 02: Horror Visual Identity
+   LOCKED WARD — Phase 03: Animated Main Menu & Sub-Screens
    Abandoned Hospital Atmosphere, Cinematic Typography & Responsive Shell
    ========================================================================== */
 
 :root {
-  /* Core Hospital Void & Surface Palette */
   --bg-abyss: #030506;
   --bg-corridor: #090e11;
-  --bg-tile: #0f171b;
-  --bg-panel: rgba(8, 13, 16, 0.86);
+  --bg-panel: rgba(8, 13, 16, 0.88);
+  --bg-card: rgba(12, 19, 23, 0.82);
 
-  /* Clinical & Horror Accents */
   --accent-crimson: #b91c1c;
   --accent-crimson-bright: #ef4444;
   --accent-crimson-glow: rgba(185, 28, 28, 0.42);
   --accent-sterile: #5eead4;
   --accent-sterile-dim: rgba(94, 234, 212, 0.22);
-  --accent-fluorescent: #a7c4c2;
 
-  /* Typography & Borders */
   --text-primary: #e2e8e4;
   --text-muted: #7c8d89;
   --border-steel: rgba(148, 163, 184, 0.16);
-  --border-clinical: rgba(94, 234, 212, 0.2);
+  --border-clinical: rgba(94, 234, 212, 0.24);
 
-  /* Fonts */
   --font-display: "Cinzel", Georgia, "Times New Roman", serif;
   --font-mono: "Share Tech Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -49,7 +44,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Layered Hospital Corridor & Tiled Wall Background */
 body {
   position: relative;
   display: flex;
@@ -59,7 +53,6 @@ body {
     radial-gradient(circle at 50% 55%, #0e161a 0%, #06090b 60%, #020304 100%);
 }
 
-/* Subtle architectural tile pattern in the outer background */
 body::before {
   content: "";
   position: fixed;
@@ -73,7 +66,21 @@ body::before {
   z-index: 0;
 }
 
-/* Ambient Atmospheric Overlays */
+/* Animated overhead hospital light sweep */
+.ambient-light-sweep {
+  position: fixed;
+  inset: -20%;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(
+    ellipse 38% 28% at 50% 25%,
+    rgba(94, 234, 212, 0.07) 0%,
+    rgba(185, 28, 28, 0.02) 45%,
+    transparent 75%
+  );
+  animation: lightDrift 14s ease-in-out infinite alternate;
+}
+
 .ambient-vignette {
   position: fixed;
   inset: 0;
@@ -109,6 +116,16 @@ body::before {
   opacity: 0.45;
 }
 
+.is-disabled {
+  display: none !important;
+}
+
+.is-hidden {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
 /* Main App Shell */
 .app-shell {
   position: relative;
@@ -131,7 +148,6 @@ body::before {
   color: var(--text-muted);
 }
 
-/* Header & Footer Security Bars */
 .ward-header,
 .ward-footer {
   width: min(100%, calc((100vh - 96px) * (16 / 9)));
@@ -146,7 +162,22 @@ body::before {
 .ward-meta {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+}
+
+.hud-btn {
+  background: rgba(15, 23, 27, 0.85);
+  border: 1px solid var(--border-clinical);
+  color: var(--accent-sterile);
+  padding: 3px 9px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.hud-btn:hover {
+  background: rgba(94, 234, 212, 0.12);
+  border-color: var(--accent-sterile);
 }
 
 .rec-dot {
@@ -204,7 +235,6 @@ body::before {
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03);
 }
 
-/* Corner Security Reticles */
 .corner {
   position: absolute;
   width: 16px;
@@ -215,76 +245,69 @@ body::before {
   z-index: 6;
 }
 
-.corner-tl {
-  top: 10px;
-  left: 10px;
-  border-width: 2px 0 0 2px;
-}
+.corner-tl { top: 10px; left: 10px; border-width: 2px 0 0 2px; }
+.corner-tr { top: 10px; right: 10px; border-width: 2px 2px 0 0; }
+.corner-bl { bottom: 10px; left: 10px; border-width: 0 0 2px 2px; }
+.corner-br { bottom: 10px; right: 10px; border-width: 0 2px 2px 0; }
 
-.corner-tr {
-  top: 10px;
-  right: 10px;
-  border-width: 2px 2px 0 0;
-}
+/* ==========================================================================
+   Main Menu & Sub-Screen Overlay
+   ========================================================================== */
 
-.corner-bl {
-  bottom: 10px;
-  left: 10px;
-  border-width: 0 0 2px 2px;
-}
-
-.corner-br {
-  bottom: 10px;
-  right: 10px;
-  border-width: 0 2px 2px 0;
-}
-
-/* Cinematic Title Overlay */
 .title-overlay {
   position: absolute;
   inset: 0;
   z-index: 8;
+  background: radial-gradient(circle at 50% 45%, rgba(10, 17, 21, 0.68) 0%, rgba(3, 5, 6, 0.90) 88%);
+  backdrop-filter: blur(3px);
+  transition: opacity 0.55s ease, visibility 0.55s ease;
+}
+
+.menu-screen {
+  position: absolute;
+  inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: clamp(16px, 4vw, 48px);
-  background:
-    radial-gradient(circle at 50% 45%, rgba(12, 19, 23, 0.72) 0%, rgba(3, 5, 6, 0.92) 85%);
-  backdrop-filter: blur(3px);
-  transition: opacity 0.65s ease, visibility 0.65s ease;
-}
-
-.title-overlay.is-hidden {
+  padding: clamp(14px, 3vw, 36px);
+  gap: clamp(10px, 2vh, 20px);
   opacity: 0;
   visibility: hidden;
+  transform: translateY(12px) scale(0.99);
   pointer-events: none;
+  transition: opacity 0.36s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.36s ease;
+  overflow-y: auto;
 }
 
-.title-card {
-  max-width: 620px;
-  width: 100%;
+.menu-screen.is-active {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.title-header {
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: clamp(10px, 2vh, 20px);
-  animation: fadeRise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  gap: clamp(6px, 1vh, 10px);
 }
 
 .eyebrow {
   color: var(--accent-sterile);
-  opacity: 0.85;
+  opacity: 0.88;
   letter-spacing: 0.24em;
-  font-size: clamp(0.62rem, 0.9vw, 0.78rem);
+  font-size: clamp(0.6rem, 0.85vw, 0.76rem);
 }
 
 .game-title {
-  position: relative;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: clamp(2.1rem, 5.2vw, 4.4rem);
+  font-size: clamp(1.9rem, 4.6vw, 4rem);
   letter-spacing: 0.16em;
-  line-height: 1.08;
+  line-height: 1.06;
   color: #edf2ef;
   text-shadow:
     0 0 24px rgba(94, 234, 212, 0.16),
@@ -294,115 +317,307 @@ body::before {
   animation: fluorescentFlicker 7s infinite;
 }
 
+.no-flicker .game-title {
+  animation: none !important;
+}
+
 .game-tagline {
-  max-width: 46ch;
-  font-size: clamp(0.84rem, 1.3vw, 1.02rem);
-  line-height: 1.6;
+  max-width: 48ch;
+  font-size: clamp(0.78rem, 1.15vw, 0.96rem);
+  line-height: 1.5;
   color: #a3b1ad;
-  font-weight: 400;
 }
 
-.title-actions {
-  margin-top: 6px;
+/* Menu Navigation Stack */
+.menu-nav {
+  width: min(340px, 86%);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(6px, 1vh, 10px);
 }
 
-/* Primary Horror CTA Button */
-.btn-primary {
+.menu-btn {
   position: relative;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  padding: clamp(11px, 1.4vh, 14px) clamp(26px, 3vw, 38px);
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  padding: clamp(8px, 1.15vh, 11px) clamp(14px, 1.8vw, 18px);
   font-family: var(--font-mono);
-  font-size: clamp(0.82rem, 1.1vw, 0.96rem);
-  letter-spacing: 0.2em;
+  font-size: clamp(0.76rem, 1vw, 0.9rem);
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #f8fafc;
-  background: linear-gradient(180deg, rgba(153, 27, 27, 0.9) 0%, rgba(105, 16, 16, 0.95) 100%);
-  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: var(--text-primary);
+  background: rgba(11, 18, 22, 0.84);
+  border: 1px solid var(--border-steel);
   border-radius: 3px;
   cursor: pointer;
   overflow: hidden;
-  box-shadow:
-    0 0 24px var(--accent-crimson-glow),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15);
-  transition: transform 0.2s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+  transition:
+    transform 0.2s ease,
+    border-color 0.25s ease,
+    background-color 0.25s ease,
+    box-shadow 0.25s ease;
 }
 
-.btn-primary:hover {
+.menu-btn.compact {
+  width: auto;
+  justify-content: center;
+  padding: 9px 20px;
+}
+
+.menu-btn-index {
+  color: var(--accent-sterile);
+  opacity: 0.75;
+  font-size: 0.75em;
+}
+
+.menu-btn:hover {
+  transform: translateX(4px);
+  border-color: var(--border-clinical);
+  background: rgba(18, 29, 34, 0.95);
+  box-shadow: 0 0 18px rgba(94, 234, 212, 0.12);
+}
+
+.menu-btn.compact:hover {
   transform: translateY(-1px);
-  border-color: rgba(252, 165, 165, 0.8);
-  box-shadow:
-    0 0 34px rgba(220, 38, 38, 0.65),
-    inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
-.btn-primary:active {
-  transform: translateY(1px);
+.menu-btn--primary {
+  background: linear-gradient(180deg, rgba(153, 27, 27, 0.9) 0%, rgba(105, 16, 16, 0.95) 100%);
+  border-color: rgba(248, 113, 113, 0.45);
+  box-shadow: 0 0 22px var(--accent-crimson-glow);
 }
 
-.btn-primary:focus-visible {
+.menu-btn--primary .menu-btn-index {
+  color: #fecaca;
+}
+
+.menu-btn--primary:hover {
+  border-color: rgba(252, 165, 165, 0.85);
+  background: linear-gradient(180deg, rgba(185, 28, 28, 0.95) 0%, rgba(127, 29, 29, 0.98) 100%);
+  box-shadow: 0 0 30px rgba(220, 38, 38, 0.58);
+}
+
+.menu-btn:focus-visible {
   outline: 2px solid var(--accent-sterile);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 .btn-glow {
   position: absolute;
   inset: 0;
-  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.18) 50%, transparent 75%);
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.16) 50%, transparent 75%);
   transform: translateX(-100%);
   transition: transform 0.6s ease;
 }
 
-.btn-primary:hover .btn-glow {
+.menu-btn:hover .btn-glow {
   transform: translateX(100%);
-}
-
-.clinical-divider {
-  width: min(260px, 65%);
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--border-clinical), transparent);
-  margin-top: 4px;
 }
 
 .controls-hint {
   font-size: clamp(0.62rem, 0.85vw, 0.74rem);
-  color: #6c7d79;
+  color: var(--accent-sterile);
+  opacity: 0.78;
 }
 
-/* ==========================================================================
-   Animations
-   ========================================================================== */
+/* Sub-Screen Panels */
+.panel-card {
+  width: min(680px, 94%);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-steel);
+  border-radius: 5px;
+  padding: clamp(16px, 2.5vw, 28px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.8vh, 18px);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+}
 
+.panel-head {
+  border-bottom: 1px solid var(--border-steel);
+  padding-bottom: 10px;
+}
+
+.panel-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 2.4vw, 1.8rem);
+  letter-spacing: 0.14em;
+  color: var(--text-primary);
+  margin-top: 2px;
+}
+
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+/* Level Selection Grid */
+.level-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.level-card {
+  text-align: left;
+  padding: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-steel);
+  border-radius: 4px;
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+}
+
+.level-card:hover {
+  border-color: var(--border-clinical);
+  transform: translateY(-2px);
+}
+
+.level-card.is-selected {
+  border-color: var(--accent-sterile);
+  background: rgba(16, 33, 36, 0.92);
+  box-shadow: 0 0 18px rgba(94, 234, 212, 0.14);
+}
+
+.level-code {
+  font-size: 0.7rem;
+  color: var(--accent-sterile);
+}
+
+.level-name {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.level-desc {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+/* Settings List */
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-steel);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.setting-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.setting-info strong {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.setting-info small {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.setting-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent-sterile);
+  cursor: pointer;
+}
+
+.clinical-select {
+  background: #0b1115;
+  color: var(--text-primary);
+  border: 1px solid var(--border-clinical);
+  border-radius: 3px;
+  padding: 6px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+/* Instructions Grid */
+.instructions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.instruction-item {
+  padding: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-steel);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.key-badge {
+  color: var(--accent-sterile);
+  font-size: 0.75rem;
+}
+
+.instruction-item p {
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #b4c1bd;
+}
+
+/* Credits */
+.credits-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.credit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-steel);
+  border-radius: 4px;
+  font-size: 0.88rem;
+}
+
+/* Animations */
 @keyframes emergencyPulse {
-  0%, 100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.35;
-    transform: scale(0.85);
-  }
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.85); }
 }
 
 @keyframes fluorescentFlicker {
-  0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% {
-    opacity: 1;
-  }
-  20%, 24%, 55% {
-    opacity: 0.76;
-  }
+  0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% { opacity: 1; }
+  20%, 24%, 55% { opacity: 0.76; }
 }
 
-@keyframes fadeRise {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+@keyframes lightDrift {
+  0% { transform: translate(-4%, -2%) scale(1); }
+  100% { transform: translate(4%, 3%) scale(1.06); }
 }
 
 @keyframes grainShift {
@@ -412,7 +627,14 @@ body::before {
   75% { transform: translate(-1%, -2%); }
 }
 
-/* Responsive Adjustments */
+/* Responsive */
+@media (max-width: 720px) {
+  .level-grid,
+  .instructions-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 640px) {
   .ward-header,
   .ward-footer {
@@ -429,9 +651,9 @@ body::before {
 
 @media (prefers-reduced-motion: reduce) {
   .ambient-grain,
+  .ambient-light-sweep,
   .rec-dot,
-  .game-title,
-  .title-card {
+  .game-title {
     animation: none;
   }
 }

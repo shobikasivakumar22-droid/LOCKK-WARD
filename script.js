@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Locked Ward - Phase 02: Horror Visual Identity & Atmospheric Canvas
- * Renders a dark abandoned hospital corridor with flickering fluorescent light,
- * drifting dust motes, and an interactive flashlight beam.
+ * Locked Ward - Phase 03: Animated Main Menu & Functional Navigation
+ * Handles main menu screens, level selection, persistent settings,
+ * atmospheric corridor rendering, and interactive flashlight controls.
  */
 
 const GAME_CONFIG = {
@@ -11,6 +11,35 @@ const GAME_CONFIG = {
   LOGICAL_HEIGHT: 720,
   MAX_DELTA_TIME: 0.1,
   PARTICLE_COUNT: 48,
+  STORAGE_KEY: 'lockedWardSettings_v1',
+};
+
+const LEVELS = {
+  1: {
+    code: 'WING 01',
+    name: 'Admission Lobby',
+    tint: 'rgba(110, 231, 216, ',
+    doorAlert: 'rgba(220, 38, 38, ',
+  },
+  2: {
+    code: 'WING 04',
+    name: 'Isolation Wing 04',
+    tint: 'rgba(94, 234, 212, ',
+    doorAlert: 'rgba(239, 68, 68, ',
+  },
+  3: {
+    code: 'SUB-B2',
+    name: 'Sub-Basement Morgue',
+    tint: 'rgba(125, 175, 210, ',
+    doorAlert: 'rgba(185, 28, 28, ',
+  },
+};
+
+const DEFAULT_SETTINGS = {
+  scanlines: true,
+  grain: true,
+  flicker: true,
+  flashlightPower: 1,
 };
 
 class LockedWardGame {
@@ -26,11 +55,19 @@ class LockedWardGame {
     }
 
     this.state = 'TITLE'; // 'TITLE' | 'ACTIVE'
+    this.activeScreen = 'main';
+    this.selectedLevel = 1;
+    this.settings = this.loadSettings();
+
     this.lastTimestamp = 0;
     this.elapsedTime = 0;
+    this.bannerTimer = 0;
     this.rafId = null;
 
-    // Interactive flashlight coordinates in logical space
+    this.flashlightOn = true;
+    this.keys = new Set();
+    this.cameraOffset = { x: 0, y: 0 };
+
     this.pointer = {
       x: GAME_CONFIG.LOGICAL_WIDTH * 0.5,
       y: GAME_CONFIG.LOGICAL_HEIGHT * 0.5,
@@ -39,38 +76,152 @@ class LockedWardGame {
 
     this.particles = this.createDustParticles(GAME_CONFIG.PARTICLE_COUNT);
 
+    // DOM Elements
     this.titleOverlay = document.getElementById('title-overlay');
-    this.enterBtn = document.getElementById('enter-ward-btn');
     this.hudStatus = document.getElementById('hud-status');
     this.hudClock = document.getElementById('hud-clock');
+    this.hudMenuBtn = document.getElementById('btn-hud-menu');
+    this.selectedLevelPill = document.getElementById('selected-level-pill');
+
+    this.ambientScanlines = document.getElementById('ambient-scanlines');
+    this.ambientGrain = document.getElementById('ambient-grain');
 
     this.handleResize = this.handleResize.bind(this);
     this.handlePointerMove = this.handlePointerMove.bind(this);
     this.handleKeyDown = this.handleKeyDown.bind(this);
+    this.handleKeyUp = this.handleKeyUp.bind(this);
     this.loop = this.loop.bind(this);
   }
 
-  /**
-   * Initialize canvas, UI listeners, and start the animation loop.
-   */
   init() {
     this.handleResize();
     window.addEventListener('resize', this.handleResize);
     this.canvas.addEventListener('pointermove', this.handlePointerMove);
     this.canvas.addEventListener('pointerdown', this.handlePointerMove);
     window.addEventListener('keydown', this.handleKeyDown);
+    window.addEventListener('keyup', this.handleKeyUp);
 
-    if (this.enterBtn) {
-      this.enterBtn.addEventListener('click', () => this.setState('ACTIVE'));
-    }
-
+    this.bindMenuEvents();
+    this.applySettings();
+    this.updateLevelSelectionUI();
     this.updateHudStatus();
+
     this.lastTimestamp = performance.now();
     this.rafId = requestAnimationFrame(this.loop);
   }
 
+  bindMenuEvents() {
+    const playBtn = document.getElementById('btn-play');
+    const launchLevelBtn = document.getElementById('btn-launch-level');
+    const resetSettingsBtn = document.getElementById('btn-reset-settings');
+
+    if (playBtn) {
+      playBtn.addEventListener('click', () => this.startGame());
+    }
+    if (launchLevelBtn) {
+      launchLevelBtn.addEventListener('click', () => this.startGame());
+    }
+    if (this.hudMenuBtn) {
+      this.hudMenuBtn.addEventListener('click', () => this.setState('TITLE'));
+    }
+
+    // Navigation buttons to sub-screens
+    document.querySelectorAll('[data-target]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-target');
+        if (target) this.showScreen(target);
+      });
+    });
+
+    // Back buttons
+    document.querySelectorAll('[data-back]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-back') || 'main';
+        this.showScreen(target);
+      });
+    });
+
+    // Level selection cards
+    document.querySelectorAll('.level-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const lvl = Number(card.getAttribute('data-level'));
+        if (LEVELS[lvl]) {
+          this.selectedLevel = lvl;
+          this.updateLevelSelectionUI();
+        }
+      });
+    });
+
+    // Settings controls
+    const scanlinesInput = document.getElementById('setting-scanlines');
+    const grainInput = document.getElementById('setting-grain');
+    const flickerInput = document.getElementById('setting-flicker');
+    const flashlightSelect = document.getElementById('setting-flashlight');
+
+    if (scanlinesInput) {
+      scanlinesInput.checked = this.settings.scanlines;
+      scanlinesInput.addEventListener('change', () => {
+        this.settings.scanlines = scanlinesInput.checked;
+        this.saveAndApplySettings();
+      });
+    }
+
+    if (grainInput) {
+      grainInput.checked = this.settings.grain;
+      grainInput.addEventListener('change', () => {
+        this.settings.grain = grainInput.checked;
+        this.saveAndApplySettings();
+      });
+    }
+
+    if (flickerInput) {
+      flickerInput.checked = this.settings.flicker;
+      flickerInput.addEventListener('change', () => {
+        this.settings.flicker = flickerInput.checked;
+        this.saveAndApplySettings();
+      });
+    }
+
+    if (flashlightSelect) {
+      flashlightSelect.value = String(this.settings.flashlightPower);
+      flashlightSelect.addEventListener('change', () => {
+        this.settings.flashlightPower = Number(flashlightSelect.value) || 1;
+        this.saveAndApplySettings();
+      });
+    }
+
+    if (resetSettingsBtn) {
+      resetSettingsBtn.addEventListener('click', () => {
+        this.settings = { ...DEFAULT_SETTINGS };
+        if (scanlinesInput) scanlinesInput.checked = this.settings.scanlines;
+        if (grainInput) grainInput.checked = this.settings.grain;
+        if (flickerInput) flickerInput.checked = this.settings.flicker;
+        if (flashlightSelect) flashlightSelect.value = String(this.settings.flashlightPower);
+        this.saveAndApplySettings();
+      });
+    }
+  }
+
   /**
-   * Transition between TITLE overlay and ACTIVE observation mode.
+   * Switch between menu screens ('main', 'levels', 'settings', 'instructions', 'credits').
+   * @param {string} screenName
+   */
+  showScreen(screenName) {
+    this.activeScreen = screenName;
+    document.querySelectorAll('.menu-screen').forEach((screen) => {
+      const isMatch = screen.getAttribute('data-screen') === screenName;
+      screen.classList.toggle('is-active', isMatch);
+      screen.setAttribute('aria-hidden', String(!isMatch));
+    });
+  }
+
+  startGame() {
+    this.bannerTimer = 3.2;
+    this.setState('ACTIVE');
+  }
+
+  /**
+   * Transition between TITLE overlay and ACTIVE exploration mode.
    * @param {'TITLE' | 'ACTIVE'} nextState
    */
   setState(nextState) {
@@ -78,21 +229,68 @@ class LockedWardGame {
     if (this.titleOverlay) {
       this.titleOverlay.classList.toggle('is-hidden', nextState === 'ACTIVE');
     }
+    if (this.hudMenuBtn) {
+      this.hudMenuBtn.classList.toggle('is-hidden', nextState !== 'ACTIVE');
+    }
+    if (nextState === 'TITLE') {
+      this.showScreen('main');
+    }
     this.updateHudStatus();
+  }
+
+  updateLevelSelectionUI() {
+    document.querySelectorAll('.level-card').forEach((card) => {
+      const lvl = Number(card.getAttribute('data-level'));
+      const isSelected = lvl === this.selectedLevel;
+      card.classList.toggle('is-selected', isSelected);
+      card.setAttribute('aria-pressed', String(isSelected));
+    });
+
+    const level = LEVELS[this.selectedLevel];
+    if (this.selectedLevelPill && level) {
+      this.selectedLevelPill.textContent = `ACTIVE SECTOR: ${level.code} — ${level.name.toUpperCase()}`;
+    }
   }
 
   updateHudStatus() {
     if (!this.hudStatus) return;
-    this.hudStatus.textContent =
-      this.state === 'ACTIVE'
-        ? 'STATE: EXPLORING WING 04'
-        : 'STATE: STANDBY // LOCKED';
+    const level = LEVELS[this.selectedLevel];
+    if (this.state === 'ACTIVE') {
+      this.hudStatus.textContent = `STATE: ${level.code} // FLASHLIGHT ${this.flashlightOn ? 'ON' : 'OFF'}`;
+    } else {
+      this.hudStatus.textContent = `STATE: MAIN MENU // ${level.code}`;
+    }
   }
 
-  /**
-   * Create drifting dust / spore particles for hospital atmosphere.
-   * @param {number} count
-   */
+  loadSettings() {
+    try {
+      const raw = localStorage.getItem(GAME_CONFIG.STORAGE_KEY);
+      if (!raw) return { ...DEFAULT_SETTINGS };
+      return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    } catch {
+      return { ...DEFAULT_SETTINGS };
+    }
+  }
+
+  saveAndApplySettings() {
+    try {
+      localStorage.setItem(GAME_CONFIG.STORAGE_KEY, JSON.stringify(this.settings));
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+    this.applySettings();
+  }
+
+  applySettings() {
+    if (this.ambientScanlines) {
+      this.ambientScanlines.classList.toggle('is-disabled', !this.settings.scanlines);
+    }
+    if (this.ambientGrain) {
+      this.ambientGrain.classList.toggle('is-disabled', !this.settings.grain);
+    }
+    document.body.classList.toggle('no-flicker', !this.settings.flicker);
+  }
+
   createDustParticles(count) {
     const list = [];
     for (let i = 0; i < count; i += 1) {
@@ -108,9 +306,6 @@ class LockedWardGame {
     return list;
   }
 
-  /**
-   * Maintain crisp internal canvas resolution aligned with devicePixelRatio.
-   */
   handleResize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.canvas.width = GAME_CONFIG.LOGICAL_WIDTH * dpr;
@@ -118,10 +313,6 @@ class LockedWardGame {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  /**
-   * Convert viewport pointer coordinates to logical canvas coordinates.
-   * @param {PointerEvent} event
-   */
   handlePointerMove(event) {
     const rect = this.canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -131,20 +322,28 @@ class LockedWardGame {
     this.pointer.active = true;
   }
 
-  /**
-   * Toggle title overlay with Escape.
-   * @param {KeyboardEvent} event
-   */
   handleKeyDown(event) {
+    this.keys.add(event.key.toLowerCase());
+
     if (event.key === 'Escape') {
-      this.setState(this.state === 'ACTIVE' ? 'TITLE' : 'ACTIVE');
+      if (this.state === 'ACTIVE') {
+        this.setState('TITLE');
+      } else if (this.activeScreen !== 'main') {
+        this.showScreen('main');
+      }
+      return;
+    }
+
+    if (this.state === 'ACTIVE' && event.key.toLowerCase() === 'f') {
+      this.flashlightOn = !this.flashlightOn;
+      this.updateHudStatus();
     }
   }
 
-  /**
-   * Main animation frame loop.
-   * @param {number} timestamp
-   */
+  handleKeyUp(event) {
+    this.keys.delete(event.key.toLowerCase());
+  }
+
   loop(timestamp) {
     const rawDt = (timestamp - this.lastTimestamp) / 1000;
     const dt = Math.min(Math.max(rawDt, 0), GAME_CONFIG.MAX_DELTA_TIME);
@@ -156,14 +355,24 @@ class LockedWardGame {
     this.rafId = requestAnimationFrame(this.loop);
   }
 
-  /**
-   * Update particles, ambient clock, and pointer drift.
-   * @param {number} dt
-   */
   update(dt) {
     this.elapsedTime += dt;
+    if (this.bannerTimer > 0) {
+      this.bannerTimer = Math.max(0, this.bannerTimer - dt);
+    }
 
-    // Gentle idle flashlight sway before user moves pointer
+    // Subtle keyboard corridor lean when active
+    let targetX = 0;
+    let targetY = 0;
+    if (this.state === 'ACTIVE') {
+      if (this.keys.has('a') || this.keys.has('arrowleft')) targetX += 26;
+      if (this.keys.has('d') || this.keys.has('arrowright')) targetX -= 26;
+      if (this.keys.has('w') || this.keys.has('arrowup')) targetY += 14;
+      if (this.keys.has('s') || this.keys.has('arrowdown')) targetY -= 14;
+    }
+    this.cameraOffset.x += (targetX - this.cameraOffset.x) * Math.min(1, dt * 6);
+    this.cameraOffset.y += (targetY - this.cameraOffset.y) * Math.min(1, dt * 6);
+
     if (!this.pointer.active) {
       this.pointer.x =
         GAME_CONFIG.LOGICAL_WIDTH * 0.5 + Math.sin(this.elapsedTime * 0.55) * 140;
@@ -192,76 +401,95 @@ class LockedWardGame {
     }
   }
 
-  /**
-   * Render the abandoned hospital corridor scene.
-   */
   render() {
     const ctx = this.ctx;
     const w = GAME_CONFIG.LOGICAL_WIDTH;
     const h = GAME_CONFIG.LOGICAL_HEIGHT;
+    const level = LEVELS[this.selectedLevel];
 
-    // Base darkness
     ctx.fillStyle = '#05080a';
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle corridor perspective geometry
     this.renderCorridorPerspective(ctx, w, h);
 
-    // Flickering overhead fluorescent light
+    // Overhead fluorescent light
     const flickerNoise =
+      this.settings.flicker &&
       Math.sin(this.elapsedTime * 19) * Math.sin(this.elapsedTime * 7.3) > 0.72
         ? 0.35
         : 1;
-    const overhead = ctx.createRadialGradient(w * 0.5, h * 0.16, 10, w * 0.5, h * 0.35, 520);
-    overhead.addColorStop(0, `rgba(110, 231, 216, ${(0.11 * flickerNoise).toFixed(3)})`);
+    const overhead = ctx.createRadialGradient(
+      w * 0.5 + this.cameraOffset.x * 0.4,
+      h * 0.16 + this.cameraOffset.y * 0.4,
+      10,
+      w * 0.5 + this.cameraOffset.x * 0.4,
+      h * 0.35 + this.cameraOffset.y * 0.4,
+      520
+    );
+    overhead.addColorStop(0, `${level.tint}${(0.12 * flickerNoise).toFixed(3)})`);
     overhead.addColorStop(0.45, `rgba(38, 66, 70, ${(0.07 * flickerNoise).toFixed(3)})`);
     overhead.addColorStop(1, 'rgba(5, 8, 10, 0)');
     ctx.fillStyle = overhead;
     ctx.fillRect(0, 0, w, h);
 
     // Interactive flashlight beam
-    const beam = ctx.createRadialGradient(
-      this.pointer.x,
-      this.pointer.y,
-      12,
-      this.pointer.x,
-      this.pointer.y,
-      280
-    );
-    beam.addColorStop(0, 'rgba(218, 240, 236, 0.20)');
-    beam.addColorStop(0.35, 'rgba(94, 234, 212, 0.08)');
-    beam.addColorStop(1, 'rgba(5, 8, 10, 0)');
-    ctx.fillStyle = beam;
-    ctx.fillRect(0, 0, w, h);
+    if (this.flashlightOn) {
+      const power = this.settings.flashlightPower;
+      const radius = 260 * (0.85 + power * 0.2);
+      const beam = ctx.createRadialGradient(
+        this.pointer.x,
+        this.pointer.y,
+        12,
+        this.pointer.x,
+        this.pointer.y,
+        radius
+      );
+      beam.addColorStop(0, `rgba(218, 240, 236, ${Math.min(0.32, 0.20 * power).toFixed(3)})`);
+      beam.addColorStop(0.35, `rgba(94, 234, 212, ${Math.min(0.14, 0.08 * power).toFixed(3)})`);
+      beam.addColorStop(1, 'rgba(5, 8, 10, 0)');
+      ctx.fillStyle = beam;
+      ctx.fillRect(0, 0, w, h);
+    }
 
     // Drifting dust motes
     for (const p of this.particles) {
       const dist = Math.hypot(p.x - this.pointer.x, p.y - this.pointer.y);
-      const lightBoost = Math.max(0, 1 - dist / 300) * 0.55;
+      const lightBoost = this.flashlightOn ? Math.max(0, 1 - dist / 300) * 0.55 : 0;
       ctx.fillStyle = `rgba(205, 232, 228, ${Math.min(0.85, p.alpha * 0.35 + lightBoost).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Subtle crimson emergency indicator at far end of corridor
+    // Emergency door beacon
     const pulse = 0.35 + 0.35 * Math.sin(this.elapsedTime * 2.4);
-    const doorLight = ctx.createRadialGradient(w * 0.5, h * 0.39, 2, w * 0.5, h * 0.39, 95);
-    doorLight.addColorStop(0, `rgba(220, 38, 38, ${pulse.toFixed(3)})`);
+    const doorX = w * 0.5 + this.cameraOffset.x;
+    const doorY = h * 0.39 + this.cameraOffset.y;
+    const doorLight = ctx.createRadialGradient(doorX, doorY, 2, doorX, doorY, 95);
+    doorLight.addColorStop(0, `${level.doorAlert}${pulse.toFixed(3)})`);
     doorLight.addColorStop(1, 'rgba(220, 38, 38, 0)');
     ctx.fillStyle = doorLight;
-    ctx.fillRect(w * 0.5 - 100, h * 0.39 - 100, 200, 200);
+    ctx.fillRect(doorX - 100, doorY - 100, 200, 200);
+
+    // Sector entry banner when starting game
+    if (this.state === 'ACTIVE' && this.bannerTimer > 0) {
+      const alpha = Math.min(1, this.bannerTimer / 0.8);
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = `rgba(94, 234, 212, ${(0.85 * alpha).toFixed(3)})`;
+      ctx.font = '500 14px "Share Tech Mono", monospace';
+      ctx.fillText(`ENTERING ${level.code}`, w / 2, 74);
+
+      ctx.fillStyle = `rgba(237, 242, 239, ${(0.95 * alpha).toFixed(3)})`;
+      ctx.font = '700 32px "Cinzel", Georgia, serif';
+      ctx.fillText(level.name.toUpperCase(), w / 2, 112);
+      ctx.restore();
+    }
   }
 
-  /**
-   * Draw subtle hospital corridor walls, tiled floor lines, and distant locked ward door.
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {number} w
-   * @param {number} h
-   */
   renderCorridorPerspective(ctx, w, h) {
-    const vanishX = w * 0.5;
-    const vanishY = h * 0.44;
+    const vanishX = w * 0.5 + this.cameraOffset.x;
+    const vanishY = h * 0.44 + this.cameraOffset.y;
     const doorW = 112;
     const doorH = 190;
     const doorX = vanishX - doorW / 2;
@@ -271,7 +499,6 @@ class LockedWardGame {
     ctx.strokeStyle = 'rgba(130, 165, 165, 0.08)';
     ctx.lineWidth = 1.2;
 
-    // Corridor corner perspective lines
     const corners = [
       [0, 0, doorX, doorY],
       [w, 0, doorX + doorW, doorY],
@@ -285,7 +512,6 @@ class LockedWardGame {
     }
     ctx.stroke();
 
-    // Tiled floor horizontal depth lines
     ctx.strokeStyle = 'rgba(110, 150, 150, 0.06)';
     ctx.beginPath();
     for (let i = 1; i <= 7; i += 1) {
@@ -298,13 +524,11 @@ class LockedWardGame {
     }
     ctx.stroke();
 
-    // Distant locked double door silhouette
     ctx.fillStyle = '#070b0d';
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
     ctx.fillRect(doorX, doorY, doorW, doorH);
     ctx.strokeRect(doorX, doorY, doorW, doorH);
 
-    // Center seam & reinforced glass portholes
     ctx.beginPath();
     ctx.moveTo(vanishX, doorY);
     ctx.lineTo(vanishX, doorY + doorH);

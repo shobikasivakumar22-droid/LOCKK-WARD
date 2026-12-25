@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="Locked Ward — An atmospheric psychological horror experience set inside an abandoned isolation wing." />
-  <title>Locked Ward | Isolation Wing 04</title>
+  <title>Locked Ward | Main Menu</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -15,18 +15,22 @@
 </head>
 <body>
   <!-- Atmospheric ambient layers -->
+  <div class="ambient-light-sweep" aria-hidden="true"></div>
   <div class="ambient-vignette" aria-hidden="true"></div>
-  <div class="ambient-grain" aria-hidden="true"></div>
-  <div class="ambient-scanlines" aria-hidden="true"></div>
+  <div id="ambient-grain" class="ambient-grain" aria-hidden="true"></div>
+  <div id="ambient-scanlines" class="ambient-scanlines" aria-hidden="true"></div>
 
   <div class="app-shell">
     <!-- Top clinical security header -->
     <header class="ward-header">
       <div class="ward-badge">
         <span class="rec-dot" aria-hidden="true"></span>
-        <span class="mono-label">CAM-04 // ISOLATION WING</span>
+        <span class="mono-label">CAM-04 // ST. JUDE ANNEX</span>
       </div>
       <div class="ward-meta">
+        <button id="btn-hud-menu" type="button" class="hud-btn mono-label is-hidden">
+          [ MENU ]
+        </button>
         <span class="mono-label status-alert">CONTAINMENT: BREACHED</span>
         <span id="hud-clock" class="mono-label">03:14:09</span>
       </div>
@@ -35,7 +39,6 @@
     <!-- Main 16:9 observation viewport -->
     <main id="game-wrapper" aria-label="Locked Ward Observation Viewport">
       <div class="viewport-frame">
-        <!-- Corner reticle accents -->
         <span class="corner corner-tl" aria-hidden="true"></span>
         <span class="corner corner-tr" aria-hidden="true"></span>
         <span class="corner corner-bl" aria-hidden="true"></span>
@@ -46,27 +49,210 @@
         <!-- Glass & CRT inner shadow overlay -->
         <div class="viewport-glass" aria-hidden="true"></div>
 
-        <!-- Cinematic Title Overlay -->
-        <section id="title-overlay" class="title-overlay" aria-label="Title Screen">
-          <div class="title-card">
-            <p class="eyebrow mono-label">ST. JUDE PSYCHIATRIC ANNEX &bull; EST. 1968</p>
-            <h1 class="game-title" data-text="LOCKED WARD">LOCKED WARD</h1>
-            <p class="game-tagline">
-              The fluorescent lights still hum in Wing 04. Something inside remembers your name.
-            </p>
-
-            <div class="title-actions">
-              <button id="enter-ward-btn" type="button" class="btn-primary">
-                <span class="btn-glow" aria-hidden="true"></span>
-                <span>ENTER THE WARD</span>
-              </button>
+        <!-- Animated Main Menu & Sub-Screen Overlay -->
+        <section id="title-overlay" class="title-overlay" aria-label="Main Menu">
+          <!-- Screen 1: Main Menu -->
+          <div class="menu-screen is-active" data-screen="main">
+            <div class="title-header">
+              <p class="eyebrow mono-label">ST. JUDE PSYCHIATRIC ANNEX &bull; EST. 1968</p>
+              <h1 class="game-title">LOCKED WARD</h1>
+              <p class="game-tagline">
+                The fluorescent lights still hum in Wing 04. Something inside remembers your name.
+              </p>
             </div>
 
-            <div class="clinical-divider" aria-hidden="true"></div>
+            <nav class="menu-nav" aria-label="Primary Navigation">
+              <button id="btn-play" type="button" class="menu-btn menu-btn--primary">
+                <span class="btn-glow" aria-hidden="true"></span>
+                <span class="menu-btn-index mono-label">01</span>
+                <span class="menu-btn-label">Play Game</span>
+              </button>
+              <button id="btn-levels" type="button" class="menu-btn" data-target="levels">
+                <span class="menu-btn-index mono-label">02</span>
+                <span class="menu-btn-label">Level Selection</span>
+              </button>
+              <button id="btn-settings" type="button" class="menu-btn" data-target="settings">
+                <span class="menu-btn-index mono-label">03</span>
+                <span class="menu-btn-label">Settings</span>
+              </button>
+              <button id="btn-instructions" type="button" class="menu-btn" data-target="instructions">
+                <span class="menu-btn-index mono-label">04</span>
+                <span class="menu-btn-label">Instructions</span>
+              </button>
+              <button id="btn-credits" type="button" class="menu-btn" data-target="credits">
+                <span class="menu-btn-index mono-label">05</span>
+                <span class="menu-btn-label">Credits</span>
+              </button>
+            </nav>
 
-            <p class="controls-hint mono-label">
-              CURSOR / TOUCH: FLASHLIGHT &nbsp;&bull;&nbsp; ESC: OBSERVATION MENU
+            <p id="selected-level-pill" class="controls-hint mono-label">
+              ACTIVE SECTOR: WING 01 &mdash; ADMISSION LOBBY
             </p>
+          </div>
+
+          <!-- Screen 2: Level Selection -->
+          <div class="menu-screen" data-screen="levels" aria-hidden="true">
+            <div class="panel-card">
+              <div class="panel-head">
+                <p class="eyebrow mono-label">SECTOR ACCESS</p>
+                <h2 class="panel-title">LEVEL SELECTION</h2>
+              </div>
+
+              <div class="level-grid" role="radiogroup" aria-label="Select Hospital Wing">
+                <button type="button" class="level-card is-selected" data-level="1" aria-pressed="true">
+                  <span class="level-code mono-label">SECTOR 01</span>
+                  <strong class="level-name">Admission Lobby</strong>
+                  <span class="level-desc">Flickering reception desks and shattered triage glass.</span>
+                </button>
+                <button type="button" class="level-card" data-level="2" aria-pressed="false">
+                  <span class="level-code mono-label">SECTOR 02</span>
+                  <strong class="level-name">Isolation Wing 04</strong>
+                  <span class="level-desc">Padded cells, rusted locks, and heavy static interference.</span>
+                </button>
+                <button type="button" class="level-card" data-level="3" aria-pressed="false">
+                  <span class="level-code mono-label">SECTOR 03</span>
+                  <strong class="level-name">Sub-Basement Morgue</strong>
+                  <span class="level-desc">Cold tile, failing emergency beacons, and deep shadows.</span>
+                </button>
+              </div>
+
+              <div class="panel-actions">
+                <button id="btn-launch-level" type="button" class="menu-btn menu-btn--primary compact">
+                  <span class="btn-glow" aria-hidden="true"></span>
+                  <span class="menu-btn-label">Enter Selected Sector</span>
+                </button>
+                <button type="button" class="menu-btn compact" data-back="main">
+                  <span class="menu-btn-label">Back</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Screen 3: Settings -->
+          <div class="menu-screen" data-screen="settings" aria-hidden="true">
+            <div class="panel-card">
+              <div class="panel-head">
+                <p class="eyebrow mono-label">OBSERVATION TERMINAL</p>
+                <h2 class="panel-title">SETTINGS</h2>
+              </div>
+
+              <div class="settings-list">
+                <label class="setting-row">
+                  <span class="setting-info">
+                    <strong>CRT Scanlines</strong>
+                    <small>Toggle security monitor scanline overlay</small>
+                  </span>
+                  <input id="setting-scanlines" type="checkbox" checked />
+                </label>
+
+                <label class="setting-row">
+                  <span class="setting-info">
+                    <strong>Film Grain</strong>
+                    <small>Toggle atmospheric sensor noise</small>
+                  </span>
+                  <input id="setting-grain" type="checkbox" checked />
+                </label>
+
+                <label class="setting-row">
+                  <span class="setting-info">
+                    <strong>Fluorescent Flicker</strong>
+                    <small>Toggle unstable overhead ballast lighting</small>
+                  </span>
+                  <input id="setting-flicker" type="checkbox" checked />
+                </label>
+
+                <label class="setting-row">
+                  <span class="setting-info">
+                    <strong>Flashlight Beam</strong>
+                    <small>Adjust handheld beam intensity</small>
+                  </span>
+                  <select id="setting-flashlight" class="clinical-select">
+                    <option value="0.65">Dim</option>
+                    <option value="1" selected>Standard</option>
+                    <option value="1.4">High Output</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="panel-actions">
+                <button id="btn-reset-settings" type="button" class="menu-btn compact">
+                  <span class="menu-btn-label">Reset Defaults</span>
+                </button>
+                <button type="button" class="menu-btn compact" data-back="main">
+                  <span class="menu-btn-label">Back</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Screen 4: Instructions -->
+          <div class="menu-screen" data-screen="instructions" aria-hidden="true">
+            <div class="panel-card">
+              <div class="panel-head">
+                <p class="eyebrow mono-label">SURVIVAL PROTOCOL</p>
+                <h2 class="panel-title">INSTRUCTIONS</h2>
+              </div>
+
+              <div class="instructions-grid">
+                <div class="instruction-item">
+                  <span class="key-badge mono-label">CURSOR / TOUCH</span>
+                  <p>Aim your flashlight beam across the darkened hospital corridor.</p>
+                </div>
+                <div class="instruction-item">
+                  <span class="key-badge mono-label">WASD / ARROWS</span>
+                  <p>Shift your observation angle and lean through the corridor.</p>
+                </div>
+                <div class="instruction-item">
+                  <span class="key-badge mono-label">F KEY</span>
+                  <p>Toggle your handheld flashlight on or off to conserve power.</p>
+                </div>
+                <div class="instruction-item">
+                  <span class="key-badge mono-label">ESC KEY</span>
+                  <p>Pause exploration and return to the Locked Ward main menu.</p>
+                </div>
+              </div>
+
+              <div class="panel-actions">
+                <button type="button" class="menu-btn compact" data-back="main">
+                  <span class="menu-btn-label">Back</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Screen 5: Credits -->
+          <div class="menu-screen" data-screen="credits" aria-hidden="true">
+            <div class="panel-card">
+              <div class="panel-head">
+                <p class="eyebrow mono-label">ARCHIVE RECORD</p>
+                <h2 class="panel-title">CREDITS</h2>
+              </div>
+
+              <div class="credits-body">
+                <div class="credit-row">
+                  <span class="mono-label">PROJECT</span>
+                  <strong>Locked Ward</strong>
+                </div>
+                <div class="credit-row">
+                  <span class="mono-label">ENGINE</span>
+                  <strong>HTML5 Canvas &bull; Vanilla JavaScript</strong>
+                </div>
+                <div class="credit-row">
+                  <span class="mono-label">VISUAL DIRECTION</span>
+                  <strong>St. Jude Abandoned Hospital Aesthetic</strong>
+                </div>
+                <div class="credit-row">
+                  <span class="mono-label">BUILD</span>
+                  <strong>Phase 03 &mdash; Main Menu &amp; Systems</strong>
+                </div>
+              </div>
+
+              <div class="panel-actions">
+                <button type="button" class="menu-btn compact" data-back="main">
+                  <span class="menu-btn-label">Back</span>
+                </button>
+              </div>
+            </div>
           </div>
         </section>
       </div>
@@ -74,8 +260,8 @@
 
     <!-- Bottom telemetry footer -->
     <footer class="ward-footer">
-      <span id="hud-status" class="mono-label">STATE: STANDBY</span>
-      <span class="mono-label">PHASE 02 &bull; VISUAL IDENTITY</span>
+      <span id="hud-status" class="mono-label">STATE: MAIN MENU</span>
+      <span class="mono-label">PHASE 03 &bull; MAIN MENU ACTIVE</span>
     </footer>
   </div>
 
