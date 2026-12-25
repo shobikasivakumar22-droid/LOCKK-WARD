@@ -13,6 +13,7 @@ const InteractiveManager = window.InteractiveManager;
 const AtmosphereRenderer = window.AtmosphereRenderer;
 const AudioManager = window.AudioManager;
 const EnemyManager = window.EnemyManager;
+const SaveManager = window.SaveManager;
 
 const APP_CONFIG = {
   STORAGE_KEY: 'lockedWardSettings_v1',
@@ -291,6 +292,7 @@ class WardGameplayScene extends Scene {
     this.showDebug = false;
     this.bannerTimer = 0;
     this.footstepTimer = 0;
+    this.saveTimer = 0;
     this.inExitZone = false;
     this.exitScored = false;
   }
@@ -303,12 +305,44 @@ class WardGameplayScene extends Scene {
     this.enemies = new EnemyManager(this.levelId);
     this.anyEnemyAlert = false;
 
-    this.player.reset(this.level.spawn.x, this.level.spawn.y);
-    this.player.flashlightOn = true;
-    this.battery = 100;
-    this.health = 100;
-    this.score = 0;
-    this.sectorTimer = 0;
+    const resume = data.resumeState || null;
+    if (resume) {
+      this.player.reset(resume.player.x, resume.player.y);
+      this.player.facing = resume.player.facing || 'right';
+      this.player.flashlightOn = resume.player.flashlightOn !== false;
+      this.battery = typeof resume.battery === 'number' ? resume.battery : 100;
+      this.health = typeof resume.health === 'number' ? resume.health : 100;
+      this.score = typeof resume.score === 'number' ? resume.score : 0;
+      this.sectorTimer = typeof resume.sectorTimer === 'number' ? resume.sectorTimer : 0;
+      this.hasMoved = true;
+
+      if (Array.isArray(resume.inventory)) {
+        this.interactives.inventory = resume.inventory.map((i) => ({ ...i }));
+      }
+      if (resume.itemStates) {
+        for (const item of this.interactives.items) {
+          const st = resume.itemStates[item.id];
+          if (st) {
+            item.collected = Boolean(st.collected);
+            item.searched = Boolean(st.searched);
+            item.isOn = Boolean(st.isOn);
+            item.unlocked = Boolean(st.unlocked);
+            item.powered = Boolean(st.powered);
+          }
+        }
+        this.interactives.powerRestored = Boolean(resume.powerRestored);
+        this.interactives.syncDoors();
+      }
+    } else {
+      this.player.reset(this.level.spawn.x, this.level.spawn.y);
+      this.player.flashlightOn = true;
+      this.battery = 100;
+      this.health = 100;
+      this.score = 0;
+      this.sectorTimer = 0;
+      this.hasMoved = false;
+    }
+
     this.damageCooldown = 0;
     this.damageFlash = 0;
     this.hazards = (this.environment.data.hazards || []).map((h) => ({ ...h }));
@@ -318,8 +352,8 @@ class WardGameplayScene extends Scene {
     this.pauseOpen = false;
     this.inventoryOpen = false;
     this.levelCompleteOpen = false;
-    this.hasMoved = false;
-    this.bannerTimer = 3.0;
+    this.bannerTimer = resume ? 1.8 : 3.0;
+    this.saveTimer = 2.0;
     this.inExitZone = false;
     this.exitScored = false;
 
@@ -332,6 +366,38 @@ class WardGameplayScene extends Scene {
     this.app.closeLevelCompleteModal();
     this.app.closeVictoryModal();
     this.syncAllHud();
+    this.persistProgress();
+  }
+
+  persistProgress() {
+    if (this.levelCompleteOpen || this.health <= 0) return;
+    const itemStates = {};
+    for (const item of this.interactives.items) {
+      itemStates[item.id] = {
+        collected: item.collected,
+        searched: item.searched,
+        isOn: item.isOn,
+        unlocked: item.unlocked,
+        powered: item.powered,
+      };
+    }
+    this.app.saveManager.saveActiveRun({
+      levelId: this.levelId,
+      player: {
+        x: Math.round(this.player.x),
+        y: Math.round(this.player.y),
+        facing: this.player.facing,
+        flashlightOn: this.player.flashlightOn,
+      },
+      battery: Math.round(this.battery),
+      health: Math.round(this.health),
+      score: this.score,
+      sectorTimer: this.sectorTimer,
+      powerRestored: this.interactives.powerRestored,
+      inventory: this.interactives.inventory,
+      itemStates,
+    });
+    this.app.updateContinueButtonUI();
   }
 
   syncAllHud() {
@@ -489,6 +555,12 @@ class WardGameplayScene extends Scene {
     this.sectorTimer += dt;
     this.app.updateTimerUI(this.sectorTimer);
 
+    this.saveTimer -= dt;
+    if (this.saveTimer <= 0) {
+      this.saveTimer = 2.5;
+      this.persistProgress();
+    }
+
     if (this.inExitZone && this.interactives.powerRestored && engine.input.justPressed('n')) {
       const nextId = this.levelId + 1;
       if (LEVELS[nextId] && LEVELS[nextId].unlocked) {
@@ -602,6 +674,7 @@ class WardGameplayScene extends Scene {
         this.score += 100;
       }
       this.syncAllHud();
+      this.persistProgress();
     }
 
     if (engine.input.justPressed('g')) {
@@ -687,6 +760,9 @@ class WardGameplayScene extends Scene {
       this.levelCompleteOpen = true;
       this.app.audio.playTransition();
       this.app.updateScoreUI(this.score);
+      this.app.saveManager.recordCompletion(this.levelId, this.score);
+      this.app.updateLevelSelectionUI();
+      this.app.updateContinueButtonUI();
       if (this.levelId === 5) {
         this.app.openVictoryModal(
           this.score,
@@ -773,6 +849,7 @@ class WardGameplayScene extends Scene {
   togglePause(open) {
     this.pauseOpen = open;
     if (open) {
+      this.persistProgress();
       this.app.openPauseModal(
         () => this.togglePause(false),
         () => this.enter({ levelId: this.levelId }),
@@ -1026,7 +1103,10 @@ class LockedWardApp {
     this.hudClock = document.getElementById('hud-clock');
     this.hudMenuBtn = document.getElementById('btn-hud-menu');
     this.hudMuteBtn = document.getElementById('btn-hud-mute');
+    this.continueBtn = document.getElementById('btn-continue');
+    this.continueLabel = document.getElementById('continue-label');
     this.audio = new AudioManager();
+    this.saveManager = new SaveManager();
     this.selectedLevelPill = document.getElementById('selected-level-pill');
     this.levelFeedback = document.getElementById('level-feedback');
     this.ambientScanlines = document.getElementById('ambient-scanlines');
@@ -1107,6 +1187,7 @@ class LockedWardApp {
     this.bindMenuEvents();
     this.applySettings();
     this.updateLevelSelectionUI();
+    this.updateContinueButtonUI();
     this.updateMuteUI();
 
     const unlockOnce = () => {
@@ -1172,6 +1253,19 @@ class LockedWardApp {
     const playBtn = document.getElementById('btn-play');
     const launchLevelBtn = document.getElementById('btn-launch-level');
     const resetSettingsBtn = document.getElementById('btn-reset-settings');
+    const clearSaveBtn = document.getElementById('btn-clear-save');
+
+    if (this.continueBtn) {
+      this.continueBtn.addEventListener('click', () => this.continueGame());
+    }
+    if (clearSaveBtn) {
+      clearSaveBtn.addEventListener('click', () => {
+        this.saveManager.resetAll();
+        this.updateLevelSelectionUI();
+        this.updateContinueButtonUI();
+        this.audio.playSwitch();
+      });
+    }
 
     if (playBtn) playBtn.addEventListener('click', () => this.startGame());
     if (launchLevelBtn) launchLevelBtn.addEventListener('click', () => this.startGame());
@@ -1352,10 +1446,12 @@ class LockedWardApp {
     });
   }
 
-  startGame() {
-    const level = LEVELS[this.selectedLevel];
+  startGame(resumeState = null) {
+    const targetLevel = resumeState ? resumeState.levelId : this.selectedLevel;
+    const level = LEVELS[targetLevel];
     if (!level || !level.unlocked) return;
 
+    this.selectedLevel = targetLevel;
     this.audio.unlock();
     this.audio.playTransition();
     this.runLoadingSequence(`ENTERING ${level.code}: ${level.name.toUpperCase()}`, 1000, () => {
@@ -1368,8 +1464,27 @@ class LockedWardApp {
       if (this.hudMenuBtn) this.hudMenuBtn.classList.remove('is-hidden');
       if (this.ingameTopHud) this.ingameTopHud.classList.remove('is-hidden');
       if (this.gameplayHud) this.gameplayHud.classList.remove('is-hidden');
-      this.engine.scenes.switchTo('ward', { levelId: this.selectedLevel });
+      this.engine.scenes.switchTo('ward', { levelId: targetLevel, resumeState });
     });
+  }
+
+  continueGame() {
+    const activeRun = this.saveManager.data.activeRun;
+    if (!activeRun) return;
+    this.startGame(activeRun);
+  }
+
+  updateContinueButtonUI() {
+    if (!this.continueBtn || !this.continueLabel) return;
+    const run = this.saveManager.data.activeRun;
+    if (run && LEVELS[run.levelId]) {
+      const mins = String(Math.floor((run.sectorTimer || 0) / 60)).padStart(2, '0');
+      const secs = String(Math.floor((run.sectorTimer || 0) % 60)).padStart(2, '0');
+      this.continueBtn.classList.remove('is-disabled');
+      this.continueLabel.textContent = `Continue (${LEVELS[run.levelId].code} • ${mins}:${secs})`;
+    } else {
+      this.continueBtn.classList.add('is-disabled');
+    }
   }
 
   returnToMenu() {
@@ -1875,11 +1990,35 @@ class LockedWardApp {
   }
 
   updateLevelSelectionUI() {
+    const completed = this.saveManager ? this.saveManager.data.completedLevels : [];
+    const bestScores = this.saveManager ? this.saveManager.data.bestScores : {};
+
     document.querySelectorAll('.level-card').forEach((card) => {
       const lvl = Number(card.getAttribute('data-level'));
       const isSelected = lvl === this.selectedLevel;
       card.classList.toggle('is-selected', isSelected);
       card.setAttribute('aria-pressed', String(isSelected));
+
+      const badge = card.querySelector('.lock-badge');
+      if (badge && LEVELS[lvl]?.unlocked) {
+        const isCleared = completed.includes(lvl);
+        badge.textContent = isCleared ? 'CLEARED' : 'UNLOCKED';
+        badge.classList.toggle('is-cleared', isCleared);
+      }
+
+      let bestEl = card.querySelector('.level-best');
+      const best = bestScores[lvl];
+      if (best > 0) {
+        if (!bestEl) {
+          bestEl = document.createElement('span');
+          bestEl.className = 'level-best';
+          const body = card.querySelector('.level-body');
+          if (body) body.appendChild(bestEl);
+        }
+        bestEl.textContent = `BEST: ${String(best).padStart(4, '0')}`;
+      } else if (bestEl) {
+        bestEl.remove();
+      }
     });
 
     const level = LEVELS[this.selectedLevel];

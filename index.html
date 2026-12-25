@@ -414,6 +414,11 @@
             </div>
 
             <nav class="menu-nav" aria-label="Primary Navigation">
+              <button id="btn-continue" type="button" class="menu-btn menu-btn--continue is-disabled">
+                <span class="btn-glow" aria-hidden="true"></span>
+                <span class="menu-btn-index mono-label">00</span>
+                <span id="continue-label" class="menu-btn-label">Continue Game</span>
+              </button>
               <button id="btn-play" type="button" class="menu-btn menu-btn--primary">
                 <span class="btn-glow" aria-hidden="true"></span>
                 <span class="menu-btn-index mono-label">01</span>
@@ -652,6 +657,9 @@
               </div>
 
               <div class="panel-actions">
+                <button id="btn-clear-save" type="button" class="menu-btn compact hud-btn--danger">
+                  <span class="menu-btn-label">Clear Saved Progress</span>
+                </button>
                 <button id="btn-reset-settings" type="button" class="menu-btn compact">
                   <span class="menu-btn-label">Reset Defaults</span>
                 </button>
@@ -738,7 +746,7 @@
     <!-- Bottom telemetry footer -->
     <footer class="ward-footer">
       <span id="hud-status" class="mono-label">STATE: INITIALIZING</span>
-      <span class="mono-label">PHASE 19 &bull; INTERACTIVE PUZZLES</span>
+      <span class="mono-label">PHASE 20 &bull; SAVE &amp; CONTINUE</span>
     </footer>
   </div>
 
@@ -749,6 +757,7 @@
   <script src="atmosphere.js"></script>
   <script src="audio.js"></script>
   <script src="enemies.js"></script>
+  <script src="save.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
