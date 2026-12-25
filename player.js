@@ -19,6 +19,7 @@ class Player {
     this.facing = 'right'; // 'up' | 'down' | 'left' | 'right'
     this.aimAngle = 0;
     this.isMoving = false;
+    this.moveBlend = 0;
     this.walkTime = 0;
     this.idleTime = 0;
     this.flashlightOn = true;
@@ -36,6 +37,7 @@ class Player {
     this.facing = 'right';
     this.aimAngle = 0;
     this.isMoving = false;
+    this.moveBlend = 0;
     this.walkTime = 0;
     this.idleTime = 0;
     this.collisionHits = 0;
@@ -52,10 +54,11 @@ class Player {
     const move = engine.input.getMoveVector();
 
     this.isMoving = move.x !== 0 || move.y !== 0;
+    const targetBlend = this.isMoving ? 1 : 0;
+    this.moveBlend += (targetBlend - this.moveBlend) * Math.min(1, dt * 14);
 
     if (this.isMoving) {
       this.walkTime += dt;
-      // Determine primary 4-directional facing from keyboard input
       if (Math.abs(move.x) >= Math.abs(move.y)) {
         this.facing = move.x > 0 ? 'right' : 'left';
       } else {
@@ -92,12 +95,13 @@ class Player {
    * @param {CanvasRenderingContext2D} ctx
    */
   render(ctx) {
-    const stride = this.isMoving ? Math.sin(this.walkTime * 13) : 0;
-    const bob = this.isMoving
-      ? Math.abs(Math.sin(this.walkTime * 13)) * -2.5
-      : Math.sin(this.idleTime * 2.4) * 0.9;
-    const armSwing = stride * 5;
-    const footSwing = stride * 6.5;
+    const stride = Math.sin(this.walkTime * 13) * this.moveBlend;
+    const walkBob = Math.abs(Math.sin(this.walkTime * 13)) * -2.8 * this.moveBlend;
+    const idleBob = Math.sin(this.idleTime * 2.4) * 1.0 * (1 - this.moveBlend);
+    const bob = walkBob + idleBob;
+    const armSwing = stride * 5.4;
+    const footSwing = stride * 7.0;
+    const lean = stride * 0.04;
 
     ctx.save();
     ctx.translate(this.x, this.y);
@@ -105,11 +109,12 @@ class Player {
     // Ground contact shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
     ctx.beginPath();
-    ctx.ellipse(0, 14, 15, 7, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 14, 15 - this.moveBlend * 1.5, 7, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Apply vertical walk bob / idle breathing
+    // Apply vertical walk bob / idle breathing & subtle stride tilt
     ctx.translate(0, bob);
+    ctx.rotate(lean);
 
     if (this.facing === 'up') {
       this._renderVertical(ctx, -1, footSwing, armSwing);

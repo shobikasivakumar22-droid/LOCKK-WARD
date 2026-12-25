@@ -293,6 +293,9 @@ class WardGameplayScene extends Scene {
     this.bannerTimer = 0;
     this.footstepTimer = 0;
     this.saveTimer = 0;
+    this.powerSurgeTimer = 0;
+    this.powerSurgeOrigin = { x: 640, y: 360 };
+    this.celebrationSparks = [];
     this.inExitZone = false;
     this.exitScored = false;
   }
@@ -354,6 +357,8 @@ class WardGameplayScene extends Scene {
     this.levelCompleteOpen = false;
     this.bannerTimer = resume ? 1.8 : 3.0;
     this.saveTimer = 2.0;
+    this.powerSurgeTimer = 0;
+    this.celebrationSparks = [];
     this.inExitZone = false;
     this.exitScored = false;
 
@@ -499,6 +504,15 @@ class WardGameplayScene extends Scene {
     if (this.bannerTimer > 0) {
       this.bannerTimer = Math.max(0, this.bannerTimer - dt);
     }
+    if (this.powerSurgeTimer > 0) {
+      this.powerSurgeTimer = Math.max(0, this.powerSurgeTimer - dt);
+    }
+    for (const sp of this.celebrationSparks) {
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vy += 120 * dt;
+      sp.life -= dt;
+    }
 
     if (this.levelCompleteOpen) {
       return;
@@ -605,6 +619,8 @@ class WardGameplayScene extends Scene {
             () => {
               this.puzzleOpen = false;
               this.interactives.restoreSectorPower();
+              this.powerSurgeTimer = 1.4;
+              this.powerSurgeOrigin = { x: this.player.x, y: this.player.y };
               this.app.audio.playGenerator();
               this.app.audio.playDoor();
               this.score += 500;
@@ -758,6 +774,7 @@ class WardGameplayScene extends Scene {
       this.exitScored = true;
       this.score += 1000;
       this.levelCompleteOpen = true;
+      this.spawnCelebrationSparks();
       this.app.audio.playTransition();
       this.app.updateScoreUI(this.score);
       this.app.saveManager.recordCompletion(this.levelId, this.score);
@@ -812,6 +829,24 @@ class WardGameplayScene extends Scene {
     if (this.health <= 0) {
       this.interactives.showToast('CRITICAL FAILURE — RESTARTING SECTOR...');
       setTimeout(() => this.enter({ levelId: this.levelId }), 900);
+    }
+  }
+
+  spawnCelebrationSparks() {
+    const colors = ['#5eead4', '#99f6e4', '#38bdf8', '#facc15', '#e2e8f0'];
+    this.celebrationSparks = [];
+    for (let i = 0; i < 65; i += 1) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 90 + Math.random() * 240;
+      this.celebrationSparks.push({
+        x: 640,
+        y: 360,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 90,
+        size: 3 + Math.random() * 4,
+        life: 1.5 + Math.random() * 1.5,
+        color: colors[i % colors.length],
+      });
     }
   }
 
@@ -1028,6 +1063,32 @@ class WardGameplayScene extends Scene {
         ? 'SECTOR POWER RESTORED! PRESS [N] FOR NEXT SECTOR OR [ESC] FOR MENU'
         : 'AIRLOCK UNPOWERED — RESTORE SECTOR ELECTRICITY FIRST';
       ctx.fillText(exitMsg, w / 2, h - 68);
+      ctx.restore();
+    }
+
+    // Power restoration shockwave ring
+    if (this.powerSurgeTimer > 0) {
+      const progress = 1 - this.powerSurgeTimer / 1.4;
+      const radius = progress * 1100;
+      const alpha = (1 - progress) * 0.65;
+      ctx.save();
+      ctx.strokeStyle = `rgba(94, 234, 212, ${alpha.toFixed(3)})`;
+      ctx.lineWidth = 6 * (1 - progress * 0.6);
+      ctx.beginPath();
+      ctx.arc(this.powerSurgeOrigin.x, this.powerSurgeOrigin.y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Celebration sparks on level complete
+    if (this.celebrationSparks.length) {
+      ctx.save();
+      for (const sp of this.celebrationSparks) {
+        if (sp.life <= 0) continue;
+        ctx.fillStyle = sp.color;
+        ctx.globalAlpha = Math.max(0, Math.min(1, sp.life));
+        ctx.fillRect(sp.x, sp.y, sp.size, sp.size);
+      }
       ctx.restore();
     }
 
@@ -1489,6 +1550,10 @@ class LockedWardApp {
 
   returnToMenu() {
     this.state = 'TITLE';
+    if (this.screenFade) {
+      this.screenFade.classList.add('is-fading');
+      setTimeout(() => this.screenFade.classList.remove('is-fading'), 220);
+    }
     this.closeNoteModal();
     this.closePowerPuzzle();
     this.closePauseModal();
