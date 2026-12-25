@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#071115"/>
+      <stop offset="100%" stop-color="#030507"/>
+    </linearGradient>
+    <radialGradient id="light2" cx="65%" cy="45%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#05080a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#bg2)"/>
+  <rect width="320" height="180" fill="url(#light2)"/>
+  <!-- Hospital bed silhouette -->
+  <rect x="52" y="108" width="128" height="26" rx="2" fill="#0d1519" stroke="#334155" stroke-width="1.5"/>
+  <rect x="46" y="88" width="8" height="58" fill="#1e293b"/>
+  <rect x="176" y="96" width="8" height="50" fill="#1e293b"/>
+  <!-- IV Stand -->
+  <line x1="212" y1="54" x2="212" y2="146" stroke="#475569" stroke-width="2"/>
+  <line x1="198" y1="146" x2="226" y2="146" stroke="#475569" stroke-width="2"/>
+  <rect x="200" y="64" width="10" height="16" rx="2" fill="#5eead4" fill-opacity="0.45"/>
+  <!-- Heart Monitor -->
+  <rect x="234" y="76" width="46" height="34" rx="3" fill="#091216" stroke="#334155" stroke-width="1.5"/>
+  <polyline points="240,94 248,94 252,84 257,102 262,90 266,94 274,94" fill="none" stroke="#5eead4" stroke-width="1.6"/>
+</svg>

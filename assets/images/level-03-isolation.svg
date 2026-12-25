@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#090c10"/>
+      <stop offset="100%" stop-color="#030406"/>
+    </linearGradient>
+    <radialGradient id="red3" cx="50%" cy="38%" r="42%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#05080a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#bg3)"/>
+  <rect width="320" height="180" fill="url(#red3)"/>
+  <!-- Perspective corridor -->
+  <polygon points="0,0 118,46 118,134 0,180" fill="#070a0d" stroke="#1e293b" stroke-width="1"/>
+  <polygon points="320,0 202,46 202,134 320,180" fill="#070a0d" stroke="#1e293b" stroke-width="1"/>
+  <!-- Reinforced Isolation Door -->
+  <rect x="118" y="46" width="84" height="88" fill="#0c1115" stroke="#475569" stroke-width="1.5"/>
+  <line x1="160" y1="46" x2="160" y2="134" stroke="#334155" stroke-width="1.5"/>
+  <rect x="130" y="60" width="20" height="30" fill="#180b0d" stroke="#7f1d1d" stroke-width="1"/>
+  <rect x="170" y="60" width="20" height="30" fill="#180b0d" stroke="#7f1d1d" stroke-width="1"/>
+  <!-- Red emergency beacon -->
+  <circle cx="160" cy="34" r="5" fill="#ef4444"/>
+</svg>

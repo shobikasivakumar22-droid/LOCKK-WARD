@@ -1,13 +1,13 @@
 /* ==========================================================================
-   LOCKED WARD — Phase 03: Animated Main Menu & Sub-Screens
+   LOCKED WARD — Phase 04: Animated Loading Screen & Level Selection
    Abandoned Hospital Atmosphere, Cinematic Typography & Responsive Shell
    ========================================================================== */
 
 :root {
   --bg-abyss: #030506;
   --bg-corridor: #090e11;
-  --bg-panel: rgba(8, 13, 16, 0.88);
-  --bg-card: rgba(12, 19, 23, 0.82);
+  --bg-panel: rgba(8, 13, 16, 0.90);
+  --bg-card: rgba(12, 19, 23, 0.86);
 
   --accent-crimson: #b91c1c;
   --accent-crimson-bright: #ef4444;
@@ -18,7 +18,7 @@
   --text-primary: #e2e8e4;
   --text-muted: #7c8d89;
   --border-steel: rgba(148, 163, 184, 0.16);
-  --border-clinical: rgba(94, 234, 212, 0.24);
+  --border-clinical: rgba(94, 234, 212, 0.26);
 
   --font-display: "Cinzel", Georgia, "Times New Roman", serif;
   --font-mono: "Share Tech Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -66,7 +66,6 @@ body::before {
   z-index: 0;
 }
 
-/* Animated overhead hospital light sweep */
 .ambient-light-sweep {
   position: fixed;
   inset: -20%;
@@ -251,6 +250,100 @@ body::before {
 .corner-br { bottom: 10px; right: 10px; border-width: 0 2px 2px 0; }
 
 /* ==========================================================================
+   Animated Loading Screen
+   ========================================================================== */
+
+.loading-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 45%, #091115 0%, #020405 90%);
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+}
+
+.loading-card {
+  width: min(440px, 90%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.ecg-monitor {
+  width: 240px;
+  height: 52px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-clinical);
+  border-radius: 4px;
+  background: rgba(6, 12, 15, 0.9);
+  box-shadow: inset 0 0 18px rgba(94, 234, 212, 0.08);
+}
+
+.ecg-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.ecg-track {
+  fill: none;
+  stroke: rgba(94, 234, 212, 0.14);
+  stroke-width: 2;
+}
+
+.ecg-pulse {
+  fill: none;
+  stroke: var(--accent-sterile);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 380;
+  stroke-dashoffset: 380;
+  filter: drop-shadow(0 0 6px rgba(94, 234, 212, 0.7));
+  animation: ecgSweep 1.6s linear infinite;
+}
+
+.loading-title {
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 2vw, 1.45rem);
+  letter-spacing: 0.18em;
+  color: var(--text-primary);
+}
+
+.loading-message {
+  font-size: 0.76rem;
+  color: var(--accent-sterile);
+  min-height: 1.2em;
+}
+
+.loading-bar-wrap {
+  width: 100%;
+  height: 8px;
+  background: rgba(15, 23, 27, 0.9);
+  border: 1px solid var(--border-steel);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.loading-bar-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #0d9488 0%, var(--accent-sterile) 100%);
+  box-shadow: 0 0 14px rgba(94, 234, 212, 0.65);
+  transition: width 0.12s linear;
+}
+
+.loading-meta {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+}
+
+/* ==========================================================================
    Main Menu & Sub-Screen Overlay
    ========================================================================== */
 
@@ -270,7 +363,7 @@ body::before {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: clamp(14px, 3vw, 36px);
+  padding: clamp(12px, 2.5vw, 30px);
   gap: clamp(10px, 2vh, 20px);
   opacity: 0;
   visibility: hidden;
@@ -328,7 +421,6 @@ body::before {
   color: #a3b1ad;
 }
 
-/* Menu Navigation Stack */
 .menu-nav {
   width: min(340px, 86%);
   display: flex;
@@ -429,21 +521,42 @@ body::before {
   background: var(--bg-panel);
   border: 1px solid var(--border-steel);
   border-radius: 5px;
-  padding: clamp(16px, 2.5vw, 28px);
+  padding: clamp(14px, 2.2vw, 24px);
   display: flex;
   flex-direction: column;
-  gap: clamp(12px, 1.8vh, 18px);
+  gap: clamp(10px, 1.5vh, 16px);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+}
+
+.panel-card--wide {
+  width: min(920px, 96%);
 }
 
 .panel-head {
   border-bottom: 1px solid var(--border-steel);
-  padding-bottom: 10px;
+  padding-bottom: 8px;
+}
+
+.panel-head--split {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.level-feedback {
+  font-size: 0.72rem;
+  color: var(--accent-sterile);
+}
+
+.level-feedback.is-error {
+  color: #f87171;
 }
 
 .panel-title {
   font-family: var(--font-display);
-  font-size: clamp(1.2rem, 2.4vw, 1.8rem);
+  font-size: clamp(1.15rem, 2.2vw, 1.7rem);
   letter-spacing: 0.14em;
   color: var(--text-primary);
   margin-top: 2px;
@@ -454,28 +567,30 @@ body::before {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
-  padding-top: 6px;
+  padding-top: 4px;
 }
 
-/* Level Selection Grid */
+/* ==========================================================================
+   5-Card Level Selection Grid
+   ========================================================================== */
+
 .level-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
 }
 
 .level-card {
   text-align: left;
-  padding: 14px;
   background: var(--bg-card);
   border: 1px solid var(--border-steel);
   border-radius: 4px;
   color: var(--text-primary);
   cursor: pointer;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .level-card:hover {
@@ -485,42 +600,148 @@ body::before {
 
 .level-card.is-selected {
   border-color: var(--accent-sterile);
-  background: rgba(16, 33, 36, 0.92);
-  box-shadow: 0 0 18px rgba(94, 234, 212, 0.14);
+  background: rgba(16, 33, 36, 0.94);
+  box-shadow: 0 0 18px rgba(94, 234, 212, 0.18);
+}
+
+.level-card.is-locked {
+  opacity: 0.72;
+  border-color: rgba(185, 28, 28, 0.25);
+}
+
+.level-card.is-locked:hover {
+  border-color: rgba(239, 68, 68, 0.55);
+  transform: none;
+}
+
+.level-card.is-shake {
+  animation: cardShake 0.35s ease;
+}
+
+.level-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #030506;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border-steel);
+}
+
+.level-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s ease, filter 0.35s ease;
+}
+
+.level-card:hover .level-thumb img {
+  transform: scale(1.04);
+}
+
+.level-card.is-locked .level-thumb img {
+  filter: grayscale(0.75) brightness(0.65);
+}
+
+.lock-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  background: rgba(4, 7, 9, 0.85);
+}
+
+.lock-badge.is-unlocked {
+  color: var(--accent-sterile);
+  border: 1px solid rgba(94, 234, 212, 0.35);
+}
+
+.lock-badge.is-locked-badge {
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+}
+
+.level-body {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
 }
 
 .level-code {
-  font-size: 0.7rem;
+  font-size: 0.64rem;
   color: var(--accent-sterile);
 }
 
+.level-card.is-locked .level-code {
+  color: #f87171;
+}
+
 .level-name {
-  font-size: 0.95rem;
+  font-size: 0.84rem;
   font-weight: 600;
+  line-height: 1.25;
 }
 
-.level-desc {
-  font-size: 0.78rem;
-  line-height: 1.45;
-  color: var(--text-muted);
+.level-difficulty {
+  margin-top: auto;
+  padding-top: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 
-/* Settings List */
-.settings-list {
+.level-difficulty .mono-label {
+  font-size: 0.62rem;
+}
+
+.diff-bars {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.diff-bars i {
+  display: block;
+  width: 9px;
+  height: 4px;
+  border-radius: 1px;
+  background: rgba(148, 163, 184, 0.2);
+}
+
+.diff-bars i.is-filled {
+  background: var(--accent-sterile);
+}
+
+.diff-bars.is-danger i.is-filled {
+  background: var(--accent-crimson-bright);
+}
+
+/* Settings, Instructions & Credits */
+.settings-list,
+.credits-body {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.setting-row {
+.setting-row,
+.credit-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   padding: 10px 12px;
   background: var(--bg-card);
   border: 1px solid var(--border-steel);
   border-radius: 4px;
+}
+
+.setting-row {
   cursor: pointer;
 }
 
@@ -530,15 +751,8 @@ body::before {
   gap: 2px;
 }
 
-.setting-info strong {
-  font-size: 0.88rem;
-  font-weight: 600;
-}
-
-.setting-info small {
-  font-size: 0.76rem;
-  color: var(--text-muted);
-}
+.setting-info strong { font-size: 0.88rem; font-weight: 600; }
+.setting-info small { font-size: 0.76rem; color: var(--text-muted); }
 
 .setting-row input[type="checkbox"] {
   width: 18px;
@@ -557,7 +771,6 @@ body::before {
   font-size: 0.8rem;
 }
 
-/* Instructions Grid */
 .instructions-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -574,37 +787,22 @@ body::before {
   gap: 6px;
 }
 
-.key-badge {
-  color: var(--accent-sterile);
-  font-size: 0.75rem;
-}
-
-.instruction-item p {
-  font-size: 0.8rem;
-  line-height: 1.45;
-  color: #b4c1bd;
-}
-
-/* Credits */
-.credits-body {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.credit-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-steel);
-  border-radius: 4px;
-  font-size: 0.88rem;
-}
+.key-badge { color: var(--accent-sterile); font-size: 0.75rem; }
+.instruction-item p { font-size: 0.8rem; line-height: 1.45; color: #b4c1bd; }
 
 /* Animations */
+@keyframes ecgSweep {
+  0% { stroke-dashoffset: 380; }
+  100% { stroke-dashoffset: 0; }
+}
+
+@keyframes cardShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  50% { transform: translateX(4px); }
+  75% { transform: translateX(-3px); }
+}
+
 @keyframes emergencyPulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.35; transform: scale(0.85); }
@@ -628,14 +826,21 @@ body::before {
 }
 
 /* Responsive */
-@media (max-width: 720px) {
-  .level-grid,
-  .instructions-grid {
-    grid-template-columns: 1fr;
+@media (max-width: 900px) {
+  .level-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 640px) {
+  .level-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .instructions-grid {
+    grid-template-columns: 1fr;
+  }
+
   .ward-header,
   .ward-footer {
     flex-wrap: wrap;
@@ -653,7 +858,8 @@ body::before {
   .ambient-grain,
   .ambient-light-sweep,
   .rec-dot,
-  .game-title {
+  .game-title,
+  .ecg-pulse {
     animation: none;
   }
 }

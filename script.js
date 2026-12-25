@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Locked Ward - Phase 03: Animated Main Menu & Functional Navigation
- * Handles main menu screens, level selection, persistent settings,
- * atmospheric corridor rendering, and interactive flashlight controls.
+ * Locked Ward - Phase 04: Animated Loading Screen & Level Selection
+ * Handles initial boot & sector loading sequences, 5 hospital sectors with
+ * locked/unlocked states, persistent settings, and atmospheric canvas rendering.
  */
 
 const GAME_CONFIG = {
@@ -16,24 +16,48 @@ const GAME_CONFIG = {
 
 const LEVELS = {
   1: {
-    code: 'WING 01',
+    code: 'SECTOR 01',
     name: 'Admission Lobby',
+    unlocked: true,
     tint: 'rgba(110, 231, 216, ',
     doorAlert: 'rgba(220, 38, 38, ',
   },
   2: {
-    code: 'WING 04',
-    name: 'Isolation Wing 04',
-    tint: 'rgba(94, 234, 212, ',
+    code: 'SECTOR 02',
+    name: 'Intensive Care Unit',
+    unlocked: true,
+    tint: 'rgba(56, 189, 248, ',
     doorAlert: 'rgba(239, 68, 68, ',
   },
   3: {
-    code: 'SUB-B2',
+    code: 'SECTOR 03',
+    name: 'Isolation Wing 04',
+    unlocked: true,
+    tint: 'rgba(94, 234, 212, ',
+    doorAlert: 'rgba(239, 68, 68, ',
+  },
+  4: {
+    code: 'SECTOR 04',
+    name: 'Operating Theatre B',
+    unlocked: false,
+    tint: 'rgba(248, 113, 113, ',
+    doorAlert: 'rgba(220, 38, 38, ',
+  },
+  5: {
+    code: 'SECTOR 05',
     name: 'Sub-Basement Morgue',
-    tint: 'rgba(125, 175, 210, ',
+    unlocked: false,
+    tint: 'rgba(148, 163, 184, ',
     doorAlert: 'rgba(185, 28, 28, ',
   },
 };
+
+const BOOT_MESSAGES = [
+  'Synchronizing St. Jude security terminal...',
+  'Checking Wing 04 containment seals...',
+  'Calibrating handheld flashlight optics...',
+  'Establishing CAM-04 observation feed...',
+];
 
 const DEFAULT_SETTINGS = {
   scanlines: true,
@@ -54,7 +78,7 @@ class LockedWardGame {
       throw new Error('2D rendering context is not supported in this browser.');
     }
 
-    this.state = 'TITLE'; // 'TITLE' | 'ACTIVE'
+    this.state = 'LOADING'; // 'LOADING' | 'TITLE' | 'ACTIVE'
     this.activeScreen = 'main';
     this.selectedLevel = 1;
     this.settings = this.loadSettings();
@@ -63,6 +87,7 @@ class LockedWardGame {
     this.elapsedTime = 0;
     this.bannerTimer = 0;
     this.rafId = null;
+    this.loadingTimerId = null;
 
     this.flashlightOn = true;
     this.keys = new Set();
@@ -77,11 +102,19 @@ class LockedWardGame {
     this.particles = this.createDustParticles(GAME_CONFIG.PARTICLE_COUNT);
 
     // DOM Elements
+    this.loadingScreen = document.getElementById('loading-screen');
+    this.loadingTitle = document.getElementById('loading-title');
+    this.loadingMessage = document.getElementById('loading-message');
+    this.loadingBarFill = document.getElementById('loading-bar-fill');
+    this.loadingPercent = document.getElementById('loading-percent');
+    this.loadingBarWrap = document.querySelector('.loading-bar-wrap');
+
     this.titleOverlay = document.getElementById('title-overlay');
     this.hudStatus = document.getElementById('hud-status');
     this.hudClock = document.getElementById('hud-clock');
     this.hudMenuBtn = document.getElementById('btn-hud-menu');
     this.selectedLevelPill = document.getElementById('selected-level-pill');
+    this.levelFeedback = document.getElementById('level-feedback');
 
     this.ambientScanlines = document.getElementById('ambient-scanlines');
     this.ambientGrain = document.getElementById('ambient-grain');
@@ -104,10 +137,72 @@ class LockedWardGame {
     this.bindMenuEvents();
     this.applySettings();
     this.updateLevelSelectionUI();
-    this.updateHudStatus();
 
     this.lastTimestamp = performance.now();
     this.rafId = requestAnimationFrame(this.loop);
+
+    // Run initial boot loading sequence
+    this.runLoadingSequence('INITIALIZING OBSERVATION FEED', 1300, () => {
+      this.setState('TITLE');
+    });
+  }
+
+  /**
+   * Animate the loading screen progress bar & clinical status messages.
+   * @param {string} title
+   * @param {number} durationMs
+   * @param {Function} onComplete
+   */
+  runLoadingSequence(title, durationMs, onComplete) {
+    if (this.loadingTimerId) {
+      clearInterval(this.loadingTimerId);
+    }
+
+    this.state = 'LOADING';
+    this.updateHudStatus();
+
+    if (this.titleOverlay) {
+      this.titleOverlay.classList.add('is-hidden');
+    }
+    if (this.loadingScreen) {
+      this.loadingScreen.classList.remove('is-hidden');
+    }
+    if (this.loadingTitle) {
+      this.loadingTitle.textContent = title;
+    }
+
+    const startTime = performance.now();
+    this.loadingTimerId = setInterval(() => {
+      const elapsed = performance.now() - startTime;
+      const progress = Math.min(1, elapsed / durationMs);
+      const pct = Math.round(progress * 100);
+
+      if (this.loadingBarFill) {
+        this.loadingBarFill.style.width = `${pct}%`;
+      }
+      if (this.loadingBarWrap) {
+        this.loadingBarWrap.setAttribute('aria-valuenow', String(pct));
+      }
+      if (this.loadingPercent) {
+        this.loadingPercent.textContent = `${pct}%`;
+      }
+      if (this.loadingMessage) {
+        const msgIndex = Math.min(
+          BOOT_MESSAGES.length - 1,
+          Math.floor(progress * BOOT_MESSAGES.length)
+        );
+        this.loadingMessage.textContent = BOOT_MESSAGES[msgIndex];
+      }
+
+      if (progress >= 1) {
+        clearInterval(this.loadingTimerId);
+        this.loadingTimerId = null;
+        if (this.loadingScreen) {
+          this.loadingScreen.classList.add('is-hidden');
+        }
+        onComplete();
+      }
+    }, 30);
   }
 
   bindMenuEvents() {
@@ -125,7 +220,6 @@ class LockedWardGame {
       this.hudMenuBtn.addEventListener('click', () => this.setState('TITLE'));
     }
 
-    // Navigation buttons to sub-screens
     document.querySelectorAll('[data-target]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const target = btn.getAttribute('data-target');
@@ -133,7 +227,6 @@ class LockedWardGame {
       });
     });
 
-    // Back buttons
     document.querySelectorAll('[data-back]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const target = btn.getAttribute('data-back') || 'main';
@@ -141,18 +234,33 @@ class LockedWardGame {
       });
     });
 
-    // Level selection cards
+    // Level selection cards (unlocked vs locked handling)
     document.querySelectorAll('.level-card').forEach((card) => {
       card.addEventListener('click', () => {
         const lvl = Number(card.getAttribute('data-level'));
-        if (LEVELS[lvl]) {
-          this.selectedLevel = lvl;
-          this.updateLevelSelectionUI();
+        const level = LEVELS[lvl];
+        if (!level) return;
+
+        if (!level.unlocked) {
+          card.classList.remove('is-shake');
+          void card.offsetWidth; // trigger CSS animation reflow
+          card.classList.add('is-shake');
+          if (this.levelFeedback) {
+            this.levelFeedback.textContent = `ACCESS DENIED: ${level.code} IS LOCKED`;
+            this.levelFeedback.classList.add('is-error');
+          }
+          return;
         }
+
+        this.selectedLevel = lvl;
+        if (this.levelFeedback) {
+          this.levelFeedback.textContent = `READY: ${level.code} — ${level.name.toUpperCase()}`;
+          this.levelFeedback.classList.remove('is-error');
+        }
+        this.updateLevelSelectionUI();
       });
     });
 
-    // Settings controls
     const scanlinesInput = document.getElementById('setting-scanlines');
     const grainInput = document.getElementById('setting-grain');
     const flickerInput = document.getElementById('setting-flicker');
@@ -202,10 +310,6 @@ class LockedWardGame {
     }
   }
 
-  /**
-   * Switch between menu screens ('main', 'levels', 'settings', 'instructions', 'credits').
-   * @param {string} screenName
-   */
   showScreen(screenName) {
     this.activeScreen = screenName;
     document.querySelectorAll('.menu-screen').forEach((screen) => {
@@ -216,18 +320,19 @@ class LockedWardGame {
   }
 
   startGame() {
-    this.bannerTimer = 3.2;
-    this.setState('ACTIVE');
+    const level = LEVELS[this.selectedLevel];
+    if (!level || !level.unlocked) return;
+
+    this.runLoadingSequence(`ENTERING ${level.code}: ${level.name.toUpperCase()}`, 1100, () => {
+      this.bannerTimer = 3.2;
+      this.setState('ACTIVE');
+    });
   }
 
-  /**
-   * Transition between TITLE overlay and ACTIVE exploration mode.
-   * @param {'TITLE' | 'ACTIVE'} nextState
-   */
   setState(nextState) {
     this.state = nextState;
     if (this.titleOverlay) {
-      this.titleOverlay.classList.toggle('is-hidden', nextState === 'ACTIVE');
+      this.titleOverlay.classList.toggle('is-hidden', nextState !== 'TITLE');
     }
     if (this.hudMenuBtn) {
       this.hudMenuBtn.classList.toggle('is-hidden', nextState !== 'ACTIVE');
@@ -255,7 +360,9 @@ class LockedWardGame {
   updateHudStatus() {
     if (!this.hudStatus) return;
     const level = LEVELS[this.selectedLevel];
-    if (this.state === 'ACTIVE') {
+    if (this.state === 'LOADING') {
+      this.hudStatus.textContent = 'STATE: LOADING FEED...';
+    } else if (this.state === 'ACTIVE') {
       this.hudStatus.textContent = `STATE: ${level.code} // FLASHLIGHT ${this.flashlightOn ? 'ON' : 'OFF'}`;
     } else {
       this.hudStatus.textContent = `STATE: MAIN MENU // ${level.code}`;
@@ -276,7 +383,7 @@ class LockedWardGame {
     try {
       localStorage.setItem(GAME_CONFIG.STORAGE_KEY, JSON.stringify(this.settings));
     } catch {
-      // Ignore storage quota / privacy mode errors
+      // Ignore storage errors
     }
     this.applySettings();
   }
@@ -328,7 +435,7 @@ class LockedWardGame {
     if (event.key === 'Escape') {
       if (this.state === 'ACTIVE') {
         this.setState('TITLE');
-      } else if (this.activeScreen !== 'main') {
+      } else if (this.state === 'TITLE' && this.activeScreen !== 'main') {
         this.showScreen('main');
       }
       return;
@@ -361,7 +468,6 @@ class LockedWardGame {
       this.bannerTimer = Math.max(0, this.bannerTimer - dt);
     }
 
-    // Subtle keyboard corridor lean when active
     let targetX = 0;
     let targetY = 0;
     if (this.state === 'ACTIVE') {
@@ -412,7 +518,6 @@ class LockedWardGame {
 
     this.renderCorridorPerspective(ctx, w, h);
 
-    // Overhead fluorescent light
     const flickerNoise =
       this.settings.flicker &&
       Math.sin(this.elapsedTime * 19) * Math.sin(this.elapsedTime * 7.3) > 0.72
@@ -432,7 +537,6 @@ class LockedWardGame {
     ctx.fillStyle = overhead;
     ctx.fillRect(0, 0, w, h);
 
-    // Interactive flashlight beam
     if (this.flashlightOn) {
       const power = this.settings.flashlightPower;
       const radius = 260 * (0.85 + power * 0.2);
@@ -451,7 +555,6 @@ class LockedWardGame {
       ctx.fillRect(0, 0, w, h);
     }
 
-    // Drifting dust motes
     for (const p of this.particles) {
       const dist = Math.hypot(p.x - this.pointer.x, p.y - this.pointer.y);
       const lightBoost = this.flashlightOn ? Math.max(0, 1 - dist / 300) * 0.55 : 0;
@@ -461,7 +564,6 @@ class LockedWardGame {
       ctx.fill();
     }
 
-    // Emergency door beacon
     const pulse = 0.35 + 0.35 * Math.sin(this.elapsedTime * 2.4);
     const doorX = w * 0.5 + this.cameraOffset.x;
     const doorY = h * 0.39 + this.cameraOffset.y;
@@ -471,7 +573,6 @@ class LockedWardGame {
     ctx.fillStyle = doorLight;
     ctx.fillRect(doorX - 100, doorY - 100, 200, 200);
 
-    // Sector entry banner when starting game
     if (this.state === 'ACTIVE' && this.bannerTimer > 0) {
       const alpha = Math.min(1, this.bannerTimer / 0.8);
       ctx.save();

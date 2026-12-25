@@ -49,8 +49,40 @@
         <!-- Glass & CRT inner shadow overlay -->
         <div class="viewport-glass" aria-hidden="true"></div>
 
+        <!-- Animated Loading Screen -->
+        <section id="loading-screen" class="loading-screen" aria-label="Loading Screen" aria-live="polite">
+          <div class="loading-card">
+            <div class="ecg-monitor" aria-hidden="true">
+              <svg viewBox="0 0 300 60" class="ecg-svg">
+                <polyline
+                  class="ecg-track"
+                  points="0,32 68,32 82,32 92,16 102,48 112,8 122,42 132,32 190,32 204,32 214,20 222,40 230,32 300,32"
+                />
+                <polyline
+                  class="ecg-pulse"
+                  points="0,32 68,32 82,32 92,16 102,48 112,8 122,42 132,32 190,32 204,32 214,20 222,40 230,32 300,32"
+                />
+              </svg>
+            </div>
+
+            <p id="loading-title" class="loading-title">INITIALIZING OBSERVATION FEED</p>
+            <p id="loading-message" class="loading-message mono-label">
+              Synchronizing St. Jude security terminal...
+            </p>
+
+            <div class="loading-bar-wrap" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div id="loading-bar-fill" class="loading-bar-fill"></div>
+            </div>
+
+            <div class="loading-meta">
+              <span class="mono-label">SYS.V0.4 // SECURE</span>
+              <span id="loading-percent" class="mono-label">0%</span>
+            </div>
+          </div>
+        </section>
+
         <!-- Animated Main Menu & Sub-Screen Overlay -->
-        <section id="title-overlay" class="title-overlay" aria-label="Main Menu">
+        <section id="title-overlay" class="title-overlay is-hidden" aria-label="Main Menu">
           <!-- Screen 1: Main Menu -->
           <div class="menu-screen is-active" data-screen="main">
             <div class="title-header">
@@ -86,33 +118,142 @@
             </nav>
 
             <p id="selected-level-pill" class="controls-hint mono-label">
-              ACTIVE SECTOR: WING 01 &mdash; ADMISSION LOBBY
+              ACTIVE SECTOR: SECTOR 01 &mdash; ADMISSION LOBBY
             </p>
           </div>
 
-          <!-- Screen 2: Level Selection -->
+          <!-- Screen 2: Level Selection (5 Hospital-Themed Level Cards) -->
           <div class="menu-screen" data-screen="levels" aria-hidden="true">
-            <div class="panel-card">
-              <div class="panel-head">
-                <p class="eyebrow mono-label">SECTOR ACCESS</p>
-                <h2 class="panel-title">LEVEL SELECTION</h2>
+            <div class="panel-card panel-card--wide">
+              <div class="panel-head panel-head--split">
+                <div>
+                  <p class="eyebrow mono-label">SECTOR ACCESS &bull; 3/5 UNLOCKED</p>
+                  <h2 class="panel-title">LEVEL SELECTION</h2>
+                </div>
+                <span id="level-feedback" class="mono-label level-feedback">
+                  SELECT AN UNLOCKED SECTOR
+                </span>
               </div>
 
-              <div class="level-grid" role="radiogroup" aria-label="Select Hospital Wing">
-                <button type="button" class="level-card is-selected" data-level="1" aria-pressed="true">
-                  <span class="level-code mono-label">SECTOR 01</span>
-                  <strong class="level-name">Admission Lobby</strong>
-                  <span class="level-desc">Flickering reception desks and shattered triage glass.</span>
+              <div class="level-grid" role="radiogroup" aria-label="Select Hospital Sector">
+                <!-- Card 1 -->
+                <button
+                  type="button"
+                  class="level-card is-selected"
+                  data-level="1"
+                  data-locked="false"
+                  aria-pressed="true"
+                >
+                  <div class="level-thumb">
+                    <img src="assets/images/level-01-lobby.svg" alt="Admission Lobby" />
+                    <span class="lock-badge is-unlocked mono-label">UNLOCKED</span>
+                  </div>
+                  <div class="level-body">
+                    <span class="level-code mono-label">SECTOR 01</span>
+                    <strong class="level-name">Admission Lobby</strong>
+                    <div class="level-difficulty">
+                      <span class="mono-label">LOW</span>
+                      <span class="diff-bars" aria-hidden="true">
+                        <i class="is-filled"></i><i></i><i></i>
+                      </span>
+                    </div>
+                  </div>
                 </button>
-                <button type="button" class="level-card" data-level="2" aria-pressed="false">
-                  <span class="level-code mono-label">SECTOR 02</span>
-                  <strong class="level-name">Isolation Wing 04</strong>
-                  <span class="level-desc">Padded cells, rusted locks, and heavy static interference.</span>
+
+                <!-- Card 2 -->
+                <button
+                  type="button"
+                  class="level-card"
+                  data-level="2"
+                  data-locked="false"
+                  aria-pressed="false"
+                >
+                  <div class="level-thumb">
+                    <img src="assets/images/level-02-icu.svg" alt="Intensive Care Unit" />
+                    <span class="lock-badge is-unlocked mono-label">UNLOCKED</span>
+                  </div>
+                  <div class="level-body">
+                    <span class="level-code mono-label">SECTOR 02</span>
+                    <strong class="level-name">Intensive Care Unit</strong>
+                    <div class="level-difficulty">
+                      <span class="mono-label">MODERATE</span>
+                      <span class="diff-bars" aria-hidden="true">
+                        <i class="is-filled"></i><i class="is-filled"></i><i></i>
+                      </span>
+                    </div>
+                  </div>
                 </button>
-                <button type="button" class="level-card" data-level="3" aria-pressed="false">
-                  <span class="level-code mono-label">SECTOR 03</span>
-                  <strong class="level-name">Sub-Basement Morgue</strong>
-                  <span class="level-desc">Cold tile, failing emergency beacons, and deep shadows.</span>
+
+                <!-- Card 3 -->
+                <button
+                  type="button"
+                  class="level-card"
+                  data-level="3"
+                  data-locked="false"
+                  aria-pressed="false"
+                >
+                  <div class="level-thumb">
+                    <img src="assets/images/level-03-isolation.svg" alt="Isolation Wing 04" />
+                    <span class="lock-badge is-unlocked mono-label">UNLOCKED</span>
+                  </div>
+                  <div class="level-body">
+                    <span class="level-code mono-label">SECTOR 03</span>
+                    <strong class="level-name">Isolation Wing 04</strong>
+                    <div class="level-difficulty">
+                      <span class="mono-label">HIGH</span>
+                      <span class="diff-bars" aria-hidden="true">
+                        <i class="is-filled"></i><i class="is-filled"></i><i class="is-filled"></i>
+                      </span>
+                    </div>
+                  </div>
+                </button>
+
+                <!-- Card 4 (Locked) -->
+                <button
+                  type="button"
+                  class="level-card is-locked"
+                  data-level="4"
+                  data-locked="true"
+                  aria-pressed="false"
+                >
+                  <div class="level-thumb">
+                    <img src="assets/images/level-04-operating.svg" alt="Operating Theatre B" />
+                    <span class="lock-badge is-locked-badge mono-label">&#128274; LOCKED</span>
+                  </div>
+                  <div class="level-body">
+                    <span class="level-code mono-label">SECTOR 04</span>
+                    <strong class="level-name">Operating Theatre B</strong>
+                    <div class="level-difficulty">
+                      <span class="mono-label">SEVERE</span>
+                      <span class="diff-bars is-danger" aria-hidden="true">
+                        <i class="is-filled"></i><i class="is-filled"></i><i class="is-filled"></i>
+                      </span>
+                    </div>
+                  </div>
+                </button>
+
+                <!-- Card 5 (Locked) -->
+                <button
+                  type="button"
+                  class="level-card is-locked"
+                  data-level="5"
+                  data-locked="true"
+                  aria-pressed="false"
+                >
+                  <div class="level-thumb">
+                    <img src="assets/images/level-05-morgue.svg" alt="Sub-Basement Morgue" />
+                    <span class="lock-badge is-locked-badge mono-label">&#128274; LOCKED</span>
+                  </div>
+                  <div class="level-body">
+                    <span class="level-code mono-label">SECTOR 05</span>
+                    <strong class="level-name">Sub-Basement Morgue</strong>
+                    <div class="level-difficulty">
+                      <span class="mono-label">EXTREME</span>
+                      <span class="diff-bars is-danger" aria-hidden="true">
+                        <i class="is-filled"></i><i class="is-filled"></i><i class="is-filled"></i>
+                      </span>
+                    </div>
+                  </div>
                 </button>
               </div>
 
@@ -243,7 +384,7 @@
                 </div>
                 <div class="credit-row">
                   <span class="mono-label">BUILD</span>
-                  <strong>Phase 03 &mdash; Main Menu &amp; Systems</strong>
+                  <strong>Phase 04 &mdash; Loading &amp; Level Selection</strong>
                 </div>
               </div>
 
@@ -260,8 +401,8 @@
 
     <!-- Bottom telemetry footer -->
     <footer class="ward-footer">
-      <span id="hud-status" class="mono-label">STATE: MAIN MENU</span>
-      <span class="mono-label">PHASE 03 &bull; MAIN MENU ACTIVE</span>
+      <span id="hud-status" class="mono-label">STATE: INITIALIZING</span>
+      <span class="mono-label">PHASE 04 &bull; LOADING &amp; SECTORS</span>
     </footer>
   </div>
 
