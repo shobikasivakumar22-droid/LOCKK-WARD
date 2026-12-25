@@ -271,6 +271,7 @@ class WardGameplayScene extends Scene {
 
     this.battery = 100;
     this.noteOpen = false;
+    this.puzzleOpen = false;
     this.showDebug = false;
     this.bannerTimer = 0;
     this.inExitZone = false;
@@ -286,12 +287,15 @@ class WardGameplayScene extends Scene {
     this.player.flashlightOn = true;
     this.battery = 100;
     this.noteOpen = false;
+    this.puzzleOpen = false;
     this.bannerTimer = 3.0;
     this.inExitZone = false;
 
     this.app.closeNoteModal();
+    this.app.closePowerPuzzle();
     this.app.renderInventory(this.interactives, (item) => this.handleInventoryClick(item));
     this.app.updateBatteryUI(this.battery);
+    this.app.updatePowerUI(this.interactives.getPowerProgress());
     this.app.updateHudStatus(this.player.flashlightOn);
   }
 
@@ -336,8 +340,28 @@ class WardGameplayScene extends Scene {
       return;
     }
 
+    if (this.puzzleOpen) {
+      if (engine.input.justPressed('escape')) {
+        this.puzzleOpen = false;
+        this.app.closePowerPuzzle();
+      }
+      return;
+    }
+
     if (engine.input.justPressed('escape')) {
       this.app.returnToMenu();
+      return;
+    }
+
+    if (this.inExitZone && this.interactives.powerRestored && engine.input.justPressed('n')) {
+      const nextId = this.levelId + 1;
+      if (LEVELS[nextId] && LEVELS[nextId].unlocked) {
+        this.app.selectedLevel = nextId;
+        this.app.updateLevelSelectionUI();
+        this.app.startGame();
+      } else {
+        this.app.returnToMenu();
+      }
       return;
     }
 
@@ -360,7 +384,21 @@ class WardGameplayScene extends Scene {
             this.noteOpen = false;
           });
         },
+        onOpenPowerPuzzle: () => {
+          this.puzzleOpen = true;
+          this.app.openPowerPuzzle(
+            () => {
+              this.puzzleOpen = false;
+              this.interactives.restoreSectorPower();
+              this.app.updatePowerUI(this.interactives.getPowerProgress());
+            },
+            () => {
+              this.puzzleOpen = false;
+            }
+          );
+        },
       });
+      this.app.updatePowerUI(this.interactives.getPowerProgress());
       this.app.renderInventory(this.interactives, (item) => this.handleInventoryClick(item));
     }
 
@@ -498,7 +536,10 @@ class WardGameplayScene extends Scene {
       ctx.textAlign = 'center';
       ctx.fillStyle = '#99f6e4';
       ctx.font = '600 14px "Share Tech Mono", monospace';
-      ctx.fillText('AIRLOCK REACHED — PRESS ESC FOR SECTOR MENU', w / 2, h - 68);
+      const exitMsg = this.interactives.powerRestored
+        ? 'SECTOR POWER RESTORED! PRESS [N] FOR NEXT SECTOR OR [ESC] FOR MENU'
+        : 'AIRLOCK UNPOWERED — RESTORE SECTOR ELECTRICITY FIRST';
+      ctx.fillText(exitMsg, w / 2, h - 68);
       ctx.restore();
     }
 
@@ -573,11 +614,21 @@ class LockedWardApp {
     this.inventorySlots = document.getElementById('inventory-slots');
     this.batteryFill = document.getElementById('battery-fill');
     this.batteryPercent = document.getElementById('battery-percent');
+    this.powerFill = document.getElementById('power-fill');
+    this.powerPercent = document.getElementById('power-percent');
     this.noteModal = document.getElementById('note-modal');
     this.noteModalTitle = document.getElementById('note-modal-title');
     this.noteModalBody = document.getElementById('note-modal-body');
     this.closeNoteBtn = document.getElementById('btn-close-note');
     this._onCloseNoteCallback = null;
+
+    this.puzzleModal = document.getElementById('power-puzzle-modal');
+    this.breakerBtns = document.querySelectorAll('.breaker-btn');
+    this.resetPuzzleBtn = document.getElementById('btn-reset-puzzle');
+    this.closePuzzleBtn = document.getElementById('btn-close-puzzle');
+    this.breakerState = [false, true, false, true];
+    this._onSolvePuzzle = null;
+    this._onClosePuzzle = null;
   }
 
   init() {
@@ -650,6 +701,19 @@ class LockedWardApp {
     if (launchLevelBtn) launchLevelBtn.addEventListener('click', () => this.startGame());
     if (this.hudMenuBtn) this.hudMenuBtn.addEventListener('click', () => this.returnToMenu());
     if (this.closeNoteBtn) this.closeNoteBtn.addEventListener('click', () => this.closeNoteModal());
+    if (this.closePuzzleBtn) this.closePuzzleBtn.addEventListener('click', () => this.closePowerPuzzle());
+    if (this.resetPuzzleBtn) {
+      this.resetPuzzleBtn.addEventListener('click', () => {
+        this.breakerState = [false, true, false, true];
+        this.renderBreakers();
+      });
+    }
+    this.breakerBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-breaker'));
+        this.toggleBreaker(idx);
+      });
+    });
 
     document.querySelectorAll('[data-target]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -771,12 +835,68 @@ class LockedWardApp {
   returnToMenu() {
     this.state = 'TITLE';
     this.closeNoteModal();
+    this.closePowerPuzzle();
     if (this.titleOverlay) this.titleOverlay.classList.remove('is-hidden');
     if (this.hudMenuBtn) this.hudMenuBtn.classList.add('is-hidden');
     if (this.gameplayHud) this.gameplayHud.classList.add('is-hidden');
     this.showScreen('main');
     this.engine.scenes.switchTo('menuBackdrop');
     this.updateHudStatus(true);
+  }
+
+  updatePowerUI(percent) {
+    const pct = Math.max(0, Math.min(100, Math.round(percent)));
+    if (this.powerFill) {
+      this.powerFill.style.width = `${pct}%`;
+      this.powerFill.classList.toggle('is-restored', pct >= 100);
+    }
+    if (this.powerPercent) {
+      this.powerPercent.textContent = `${pct}%`;
+    }
+  }
+
+  openPowerPuzzle(onSolve, onClose) {
+    this._onSolvePuzzle = onSolve || null;
+    this._onClosePuzzle = onClose || null;
+    this.breakerState = [false, true, false, true];
+    this.renderBreakers();
+    if (this.puzzleModal) this.puzzleModal.classList.remove('is-hidden');
+  }
+
+  closePowerPuzzle() {
+    if (this.puzzleModal) this.puzzleModal.classList.add('is-hidden');
+    if (this._onClosePuzzle) {
+      const cb = this._onClosePuzzle;
+      this._onClosePuzzle = null;
+      cb();
+    }
+  }
+
+  toggleBreaker(idx) {
+    if (Number.isNaN(idx) || idx < 0 || idx > 3) return;
+    this.breakerState[idx] = !this.breakerState[idx];
+    const nextIdx = (idx + 1) % 4;
+    this.breakerState[nextIdx] = !this.breakerState[nextIdx];
+    this.renderBreakers();
+
+    if (this.breakerState.every(Boolean)) {
+      const solveCb = this._onSolvePuzzle;
+      this._onSolvePuzzle = null;
+      this._onClosePuzzle = null;
+      setTimeout(() => {
+        if (this.puzzleModal) this.puzzleModal.classList.add('is-hidden');
+        if (solveCb) solveCb();
+      }, 280);
+    }
+  }
+
+  renderBreakers() {
+    this.breakerBtns.forEach((btn, idx) => {
+      const isOn = Boolean(this.breakerState[idx]);
+      btn.classList.toggle('is-on', isOn);
+      const stateEl = btn.querySelector('.breaker-state');
+      if (stateEl) stateEl.textContent = isOn ? 'ONLINE' : 'OFFLINE';
+    });
   }
 
   updateBatteryUI(percent) {

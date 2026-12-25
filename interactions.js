@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * Locked Ward - Phase 08: Interactive Hospital Objects & Inventory
- * Supports keys, locked doors, light switches, batteries, readable notes,
- * searchable cabinets, and electrical panels with [E] prompts.
+ * Locked Ward - Phase 09: Power Restoration Mechanic & Interactive Objects
+ * Supports electrical components, light switches, power breaker puzzles,
+ * powered doors, keys, locked doors, batteries, notes, and cabinets.
  */
 
 const SECTOR_INTERACTABLES = {
@@ -15,7 +15,15 @@ const SECTOR_INTERACTABLES = {
       y: 142,
       label: 'Reception Note',
       title: 'TRIAGE SHIFT LOG — 02:40 AM',
-      body: 'Power failed across Wing 04 right after the lockdown alarm. Dr. Vance locked the Emergency Bay and left the Ward Keycard inside the Records Archive cabinet. Find a battery if your torch starts dying.',
+      body: 'Main power collapsed across Wing 01. To restore electricity and open the Powered Airlock: (1) Find the Main Fuse in Emergency Bay A, (2) Flip the Corridor Light Switch, and (3) Align the breakers at the Security Post Electrical Panel.',
+    },
+    {
+      id: 's1-fuse-1',
+      type: 'component',
+      x: 745,
+      y: 115,
+      label: 'Main Fuse (60A)',
+      componentId: 'comp-fuse-1',
     },
     {
       id: 's1-cabinet-1',
@@ -40,7 +48,7 @@ const SECTOR_INTERACTABLES = {
       x: 492,
       y: 286,
       label: 'Corridor Light Switch',
-      light: { x: 760, y: 360, radius: 220, color: '110, 231, 216' },
+      light: { x: 760, y: 360, radius: 240, color: '110, 231, 216' },
     },
     {
       id: 's1-panel-1',
@@ -48,17 +56,17 @@ const SECTOR_INTERACTABLES = {
       x: 1050,
       y: 560,
       label: 'Sector 01 Breaker Panel',
+      requiredComponent: 'comp-fuse-1',
+      requiredComponentName: 'Main Fuse (60A)',
     },
     {
       id: 's1-door-1',
-      type: 'lockedDoor',
+      type: 'poweredDoor',
       x: 1138,
       y: 300,
       w: 18,
       h: 120,
-      label: 'Airlock Security Door',
-      requiredKey: 'key-ward',
-      requiredKeyName: 'Ward Keycard',
+      label: 'Powered Airlock Door',
     },
   ],
   2: [
@@ -68,8 +76,16 @@ const SECTOR_INTERACTABLES = {
       x: 620,
       y: 328,
       label: 'ICU Nurse Memo',
-      title: 'ICU OVERRIDE MEMO',
-      body: 'The Trauma Exit is sealed by the magnetic lock. Restore power at the Equipment Storage electrical panel and grab the ICU Master Key from the supply rack.',
+      title: 'ICU POWER PROTOCOL',
+      body: 'The Trauma Powered Door only opens when sector electricity is 100% restored. Recover the Copper Relay from ICU Bay 01, flip the ICU Overhead Switch, and solve the Equipment Storage breaker panel.',
+    },
+    {
+      id: 's2-fuse-1',
+      type: 'component',
+      x: 274,
+      y: 134,
+      label: 'Copper Relay',
+      componentId: 'comp-relay-2',
     },
     {
       id: 's2-cabinet-1',
@@ -79,7 +95,7 @@ const SECTOR_INTERACTABLES = {
       w: 120,
       h: 46,
       label: 'Supply Rack',
-      reward: { id: 'key-icu', name: 'ICU Master Key', kind: 'key', icon: '🔑' },
+      reward: { id: 'item-battery', name: 'Battery', kind: 'battery', icon: '🔋' },
     },
     {
       id: 's2-battery-1',
@@ -94,7 +110,7 @@ const SECTOR_INTERACTABLES = {
       x: 428,
       y: 336,
       label: 'ICU Overhead Switch',
-      light: { x: 240, y: 460, radius: 210, color: '56, 189, 248' },
+      light: { x: 240, y: 460, radius: 220, color: '56, 189, 248' },
     },
     {
       id: 's2-panel-1',
@@ -102,17 +118,17 @@ const SECTOR_INTERACTABLES = {
       x: 1140,
       y: 620,
       label: 'ICU Electrical Panel',
+      requiredComponent: 'comp-relay-2',
+      requiredComponentName: 'Copper Relay',
     },
     {
       id: 's2-door-1',
-      type: 'lockedDoor',
+      type: 'poweredDoor',
       x: 1138,
       y: 88,
       w: 18,
       h: 100,
-      label: 'Trauma Exit Door',
-      requiredKey: 'key-icu',
-      requiredKeyName: 'ICU Master Key',
+      label: 'Trauma Powered Door',
     },
   ],
   3: [
@@ -122,8 +138,16 @@ const SECTOR_INTERACTABLES = {
       x: 575,
       y: 134,
       label: 'Quarantine Order',
-      title: 'WING 04 QUARANTINE ORDER',
-      body: 'All isolation cells are sealed. Do not open Cell 4B without security clearance. The Isolation Key is stored inside the Biohazard Cabinet.',
+      title: 'WING 04 POWER OVERRIDE',
+      body: 'To unseal the Containment Powered Door, locate the Voltage Coil inside Cell 4B, toggle the Decontamination Switch, and restore the Wing 04 Breaker Panel.',
+    },
+    {
+      id: 's3-fuse-1',
+      type: 'component',
+      x: 240,
+      y: 590,
+      label: 'Voltage Coil',
+      componentId: 'comp-coil-3',
     },
     {
       id: 's3-cabinet-1',
@@ -133,7 +157,7 @@ const SECTOR_INTERACTABLES = {
       w: 90,
       h: 46,
       label: 'Biohazard Cabinet',
-      reward: { id: 'key-iso', name: 'Isolation Key', kind: 'key', icon: '🔑' },
+      reward: { id: 'item-battery', name: 'Battery', kind: 'battery', icon: '🔋' },
     },
     {
       id: 's3-battery-1',
@@ -156,17 +180,17 @@ const SECTOR_INTERACTABLES = {
       x: 610,
       y: 565,
       label: 'Wing 04 Breaker Panel',
+      requiredComponent: 'comp-coil-3',
+      requiredComponentName: 'Voltage Coil',
     },
     {
       id: 's3-door-1',
-      type: 'lockedDoor',
+      type: 'poweredDoor',
       x: 1138,
       y: 300,
       w: 18,
       h: 120,
-      label: 'Containment Airlock',
-      requiredKey: 'key-iso',
-      requiredKeyName: 'Isolation Key',
+      label: 'Containment Powered Door',
     },
   ],
 };
@@ -190,27 +214,54 @@ class InteractiveManager {
       })
     );
 
-    this.inventory = []; // { id, name, kind, icon, count, title?, body? }
+    this.inventory = [];
     this.nearest = null;
     this.toastText = '';
     this.toastTimer = 0;
 
-    // Register locked doors as solid walls until unlocked
-    this.syncLockedDoors();
+    this.powerRestored = false;
+    this.syncDoors();
   }
 
-  syncLockedDoors() {
+  /**
+   * Calculate sector power restoration progress (0 - 100%).
+   * Milestones: Component collected (33%), Switch ON (33%), Panel Solved (34%).
+   */
+  getPowerProgress() {
+    let pct = 0;
+    const hasComp = this.items.some((i) => i.type === 'component' && i.collected);
+    const switchOn = this.items.some((i) => i.type === 'switch' && i.isOn);
+    const panelDone = this.items.some((i) => i.type === 'panel' && i.powered);
+
+    if (hasComp) pct += 33;
+    if (switchOn) pct += 33;
+    if (panelDone) pct += 34;
+    return pct;
+  }
+
+  restoreSectorPower() {
+    this.powerRestored = true;
+    for (const item of this.items) {
+      if (item.type === 'panel') item.powered = true;
+      if (item.type === 'switch') item.isOn = true;
+      if (item.type === 'poweredDoor') item.unlocked = true;
+    }
+    this.syncDoors();
+    this.showToast('SECTOR ELECTRICITY RESTORED (100%) — POWERED DOORS OPEN!');
+  }
+
+  syncDoors() {
     this.environment.solids = this.environment.solids.filter(
-      (s) => s.kind !== 'lockedDoor'
+      (s) => s.kind !== 'lockedDoor' && s.kind !== 'poweredDoor'
     );
     for (const item of this.items) {
-      if (item.type === 'lockedDoor' && !item.unlocked) {
+      if ((item.type === 'lockedDoor' || item.type === 'poweredDoor') && !item.unlocked) {
         this.environment.solids.push({
           x: item.x,
           y: item.y,
           w: item.w,
           h: item.h,
-          kind: 'lockedDoor',
+          kind: item.type,
           label: item.label,
         });
       }
@@ -242,7 +293,7 @@ class InteractiveManager {
 
   showToast(message) {
     this.toastText = message;
-    this.toastTimer = 2.6;
+    this.toastTimer = 3.0;
   }
 
   getItemCenter(item) {
@@ -258,11 +309,13 @@ class InteractiveManager {
     }
 
     let best = null;
-    let bestDist = 74;
+    let bestDist = 76;
 
     for (const item of this.items) {
       if (item.collected) continue;
-      if (item.type === 'lockedDoor' && item.unlocked) continue;
+      if ((item.type === 'lockedDoor' || item.type === 'poweredDoor') && item.unlocked) {
+        continue;
+      }
 
       const c = this.getItemCenter(item);
       const dist = Math.hypot(player.x - c.x, player.y - c.y);
@@ -280,6 +333,8 @@ class InteractiveManager {
     if (!item) return '';
 
     switch (item.type) {
+      case 'component':
+        return `[E] Collect ${item.label}`;
       case 'key':
         return `[E] Pick up ${item.label}`;
       case 'battery':
@@ -287,33 +342,49 @@ class InteractiveManager {
       case 'note':
         return `[E] Read ${item.label}`;
       case 'cabinet':
-        return item.searched
-          ? `${item.label} (Empty)`
-          : `[E] Search ${item.label}`;
+        return item.searched ? `${item.label} (Empty)` : `[E] Search ${item.label}`;
       case 'switch':
         return `[E] Toggle ${item.label} (${item.isOn ? 'ON' : 'OFF'})`;
       case 'panel':
-        return item.powered
-          ? `${item.label} (POWERED)`
-          : `[E] Activate ${item.label}`;
+        if (item.powered) return `${item.label} (ONLINE)`;
+        return this.hasItem(item.requiredComponent)
+          ? `[E] Open ${item.label}`
+          : `NEEDS ${item.requiredComponentName}`;
+      case 'poweredDoor':
+        return this.powerRestored
+          ? `${item.label} (OPEN)`
+          : `UNPOWERED — Restore Sector Electricity`;
       case 'lockedDoor':
         return this.hasItem(item.requiredKey)
           ? `[E] Unlock ${item.label}`
           : `LOCKED — Needs ${item.requiredKeyName}`;
       default:
-        return `[E] Interact`;
+        return '[E] Interact';
     }
   }
 
   /**
-   * Execute interaction with the nearest object.
-   * @param {{ onOpenNote?: (title: string, body: string) => void }} callbacks
+   * @param {{
+   *   onOpenNote?: (title: string, body: string) => void,
+   *   onOpenPowerPuzzle?: (panel: object) => void,
+   * }} callbacks
    */
   interact(callbacks = {}) {
     const item = this.nearest;
     if (!item) return;
 
     switch (item.type) {
+      case 'component': {
+        item.collected = true;
+        this.addToInventory({
+          id: item.componentId,
+          name: item.label,
+          kind: 'component',
+          icon: '⚡',
+        });
+        this.showToast(`Collected ${item.label}! Bring it to the Breaker Panel.`);
+        break;
+      }
       case 'battery': {
         item.collected = true;
         this.addToInventory({
@@ -370,18 +441,27 @@ class InteractiveManager {
         break;
       }
       case 'panel': {
-        if (!item.powered) {
-          item.powered = true;
-          this.showToast(`${item.label} activated — Auxiliary power restored!`);
-        } else {
+        if (item.powered) {
           this.showToast(`${item.label} is already online.`);
+          return;
         }
+        if (item.requiredComponent && !this.hasItem(item.requiredComponent)) {
+          this.showToast(`Missing ${item.requiredComponentName}! Search the sector first.`);
+          return;
+        }
+        if (callbacks.onOpenPowerPuzzle) {
+          callbacks.onOpenPowerPuzzle(item);
+        }
+        break;
+      }
+      case 'poweredDoor': {
+        this.showToast('Powered Door requires 100% sector electricity.');
         break;
       }
       case 'lockedDoor': {
         if (this.hasItem(item.requiredKey)) {
           item.unlocked = true;
-          this.syncLockedDoors();
+          this.syncDoors();
           this.showToast(`Unlocked ${item.label}!`);
         } else {
           this.showToast(`Locked! Requires ${item.requiredKeyName}.`);
@@ -394,7 +474,7 @@ class InteractiveManager {
   }
 
   render(ctx, elapsedTime) {
-    // Render active switch lights first
+    // Active switch lights
     for (const item of this.items) {
       if (item.type === 'switch' && item.isOn && item.light) {
         const g = ctx.createRadialGradient(
@@ -405,7 +485,7 @@ class InteractiveManager {
           item.light.y,
           item.light.radius
         );
-        g.addColorStop(0, `rgba(${item.light.color}, 0.24)`);
+        g.addColorStop(0, `rgba(${item.light.color}, 0.25)`);
         g.addColorStop(1, `rgba(${item.light.color}, 0)`);
         ctx.fillStyle = g;
         ctx.fillRect(
@@ -417,15 +497,37 @@ class InteractiveManager {
       }
     }
 
-    // Render interactive objects
+    // Restored hospital overhead glow when power is 100%
+    if (this.powerRestored) {
+      ctx.fillStyle = 'rgba(110, 231, 216, 0.06)';
+      ctx.fillRect(48, 48, 1184, 624);
+    }
+
     for (const item of this.items) {
       if (item.collected) continue;
-      if (item.type === 'lockedDoor' && item.unlocked) continue;
+      if ((item.type === 'lockedDoor' || item.type === 'poweredDoor') && item.unlocked) {
+        continue;
+      }
 
       const pulse = 0.65 + 0.35 * Math.sin(elapsedTime * 4);
       ctx.save();
 
       switch (item.type) {
+        case 'component': {
+          // Glowing electrical fuse / coil pickup
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = `rgba(250, 204, 21, ${pulse.toFixed(2)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(item.x, item.y, 13, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#facc15';
+          ctx.font = '700 13px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('⚡', item.x, item.y + 5);
+          break;
+        }
         case 'battery': {
           ctx.fillStyle = '#0f172a';
           ctx.strokeStyle = `rgba(94, 234, 212, ${pulse.toFixed(2)})`;
@@ -469,7 +571,7 @@ class InteractiveManager {
           ctx.strokeRect(item.x - 18, item.y - 14, 36, 28);
           ctx.fillStyle = item.powered ? '#5eead4' : '#ef4444';
           ctx.fillRect(item.x - 8, item.y - 4, 6, 6);
-          ctx.fillStyle = '#f59e0b';
+          ctx.fillStyle = item.powered ? '#5eead4' : '#f59e0b';
           ctx.fillRect(item.x + 2, item.y - 4, 6, 6);
           break;
         }
@@ -481,12 +583,18 @@ class InteractiveManager {
           }
           break;
         }
+        case 'poweredDoor':
         case 'lockedDoor': {
           ctx.fillStyle = '#291215';
           ctx.strokeStyle = '#ef4444';
           ctx.lineWidth = 2;
           ctx.fillRect(item.x, item.y, item.w, item.h);
           ctx.strokeRect(item.x, item.y, item.w, item.h);
+          // Caution stripes
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.35)';
+          for (let sy = item.y + 6; sy < item.y + item.h - 10; sy += 18) {
+            ctx.fillRect(item.x + 3, sy, item.w - 6, 8);
+          }
           break;
         }
         default:
@@ -495,7 +603,6 @@ class InteractiveManager {
       ctx.restore();
     }
 
-    // Floating [E] prompt above nearest object
     if (this.nearest) {
       const c = this.getItemCenter(this.nearest);
       const text = this.getPromptText();

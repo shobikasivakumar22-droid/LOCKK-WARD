@@ -49,17 +49,67 @@
         <!-- Glass & CRT inner shadow overlay -->
         <div class="viewport-glass" aria-hidden="true"></div>
 
-        <!-- Gameplay Inventory & Battery HUD -->
-        <div id="gameplay-hud" class="gameplay-hud is-hidden" aria-label="Inventory and Battery">
-          <div class="battery-pill">
-            <span class="mono-label">TORCH</span>
-            <div class="battery-track">
-              <div id="battery-fill" class="battery-fill"></div>
+        <!-- Gameplay Inventory, Power & Battery HUD -->
+        <div id="gameplay-hud" class="gameplay-hud is-hidden" aria-label="Inventory, Power and Battery">
+          <div class="hud-meters">
+            <div class="battery-pill">
+              <span class="mono-label">TORCH</span>
+              <div class="battery-track">
+                <div id="battery-fill" class="battery-fill"></div>
+              </div>
+              <span id="battery-percent" class="mono-label">100%</span>
             </div>
-            <span id="battery-percent" class="mono-label">100%</span>
+            <div class="battery-pill">
+              <span class="mono-label">POWER</span>
+              <div class="battery-track">
+                <div id="power-fill" class="power-fill"></div>
+              </div>
+              <span id="power-percent" class="mono-label">0%</span>
+            </div>
           </div>
           <div id="inventory-slots" class="inventory-slots" aria-label="Collected Items">
             <span class="mono-label empty-inv">INVENTORY EMPTY</span>
+          </div>
+        </div>
+
+        <!-- Power Breaker Puzzle Modal -->
+        <div id="power-puzzle-modal" class="note-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="puzzle-title">
+          <div class="note-card puzzle-card">
+            <p class="eyebrow mono-label">CIRCUIT OVERRIDE // 240V</p>
+            <h3 id="puzzle-title" class="note-title">SECTOR BREAKER PANEL</h3>
+            <p class="puzzle-desc">
+              Align all 4 circuit breakers to <strong>ONLINE</strong> to restore hospital electricity. Toggling a breaker also flips its next linked node.
+            </p>
+            <div id="breaker-grid" class="breaker-grid">
+              <button type="button" class="breaker-btn" data-breaker="0">
+                <span class="breaker-led"></span>
+                <span class="mono-label">NODE A</span>
+                <strong class="breaker-state">OFFLINE</strong>
+              </button>
+              <button type="button" class="breaker-btn" data-breaker="1">
+                <span class="breaker-led"></span>
+                <span class="mono-label">NODE B</span>
+                <strong class="breaker-state">ONLINE</strong>
+              </button>
+              <button type="button" class="breaker-btn" data-breaker="2">
+                <span class="breaker-led"></span>
+                <span class="mono-label">NODE C</span>
+                <strong class="breaker-state">OFFLINE</strong>
+              </button>
+              <button type="button" class="breaker-btn" data-breaker="3">
+                <span class="breaker-led"></span>
+                <span class="mono-label">NODE D</span>
+                <strong class="breaker-state">ONLINE</strong>
+              </button>
+            </div>
+            <div class="panel-actions">
+              <button id="btn-reset-puzzle" type="button" class="menu-btn compact">
+                <span class="menu-btn-label">Reset Circuit</span>
+              </button>
+              <button id="btn-close-puzzle" type="button" class="menu-btn compact">
+                <span class="menu-btn-label">Close [ESC]</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -428,7 +478,7 @@
     <!-- Bottom telemetry footer -->
     <footer class="ward-footer">
       <span id="hud-status" class="mono-label">STATE: INITIALIZING</span>
-      <span class="mono-label">PHASE 08 &bull; INTERACTIONS &amp; INVENTORY</span>
+      <span class="mono-label">PHASE 09 &bull; POWER RESTORATION</span>
     </footer>
   </div>
 
