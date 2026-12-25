@@ -52,7 +52,7 @@ const LEVELS = {
   },
   3: {
     code: 'SECTOR 03',
-    name: 'Isolation Wing 04',
+    name: 'Emergency Theatre',
     unlocked: true,
     tint: 'rgba(94, 234, 212, ',
     doorAlert: 'rgba(239, 68, 68, ',
@@ -364,9 +364,11 @@ class WardGameplayScene extends Scene {
       const missing = this.interactives.items.find((i) => i.type === 'component' && !i.collected);
       return missing ? `FIND ${missing.label.toUpperCase()}` : 'FIND ELECTRICAL COMPONENTS';
     }
-    const switchOn = this.interactives.items.some((i) => i.type === 'switch' && i.isOn);
-    if (!switchOn) {
-      return 'ACTIVATE LIGHT SWITCH';
+    const allSwitchesOn = this.interactives.items
+      .filter((i) => i.type === 'switch')
+      .every((i) => i.isOn);
+    if (!allSwitchesOn) {
+      return 'ACTIVATE ALL LIGHT SWITCHES';
     }
     return 'SOLVE BREAKER PANEL';
   }
@@ -503,7 +505,7 @@ class WardGameplayScene extends Scene {
             this.noteOpen = false;
           });
         },
-        onOpenPowerPuzzle: () => {
+        onOpenPowerPuzzle: (panel) => {
           this.puzzleOpen = true;
           this.app.openPowerPuzzle(
             () => {
@@ -515,7 +517,8 @@ class WardGameplayScene extends Scene {
             () => {
               this.puzzleOpen = false;
             },
-            this.levelId >= 2
+            this.levelId >= 2,
+            panel.timedSeconds || 0
           );
         },
       });
@@ -729,8 +732,18 @@ class WardGameplayScene extends Scene {
       ctx.restore();
     }
 
-    // 6. Localized flickering hospital lighting pools
+    // 6. Localized flickering hospital lighting pools + Level 3 strobe effect
     this.environment.renderLighting(ctx, t, this.app.settings.flicker);
+
+    if (this.environment.data.strobe && !this.interactives.powerRestored && this.app.settings.flicker) {
+      const strobe = Math.sin(t * 14) * Math.sin(t * 3.7);
+      if (strobe > 0.78) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.08)';
+        ctx.fillRect(48, 48, 1184, 624);
+        ctx.restore();
+      }
+    }
 
     // 5. Darkness & directional flashlight cone
     if (this.player.flashlightOn) {
@@ -926,11 +939,15 @@ class LockedWardApp {
     this._onCloseNoteCallback = null;
 
     this.puzzleModal = document.getElementById('power-puzzle-modal');
+    this.puzzleTimerWrap = document.getElementById('puzzle-timer-wrap');
+    this.puzzleTimerText = document.getElementById('puzzle-timer-text');
+    this.puzzleTimerFill = document.getElementById('puzzle-timer-fill');
     this.breakerBtns = document.querySelectorAll('.breaker-btn');
     this.resetPuzzleBtn = document.getElementById('btn-reset-puzzle');
     this.closePuzzleBtn = document.getElementById('btn-close-puzzle');
     this.breakerState = [false, true, false, true];
     this.hardPuzzle = false;
+    this.puzzleTimerId = null;
     this._onSolvePuzzle = null;
     this._onClosePuzzle = null;
   }
@@ -1290,16 +1307,47 @@ class LockedWardApp {
     }
   }
 
-  openPowerPuzzle(onSolve, onClose, hardMode = false) {
+  openPowerPuzzle(onSolve, onClose, hardMode = false, timedSeconds = 0) {
     this._onSolvePuzzle = onSolve || null;
     this._onClosePuzzle = onClose || null;
     this.hardPuzzle = Boolean(hardMode);
     this.breakerState = [false, true, false, true];
     this.renderBreakers();
     if (this.puzzleModal) this.puzzleModal.classList.remove('is-hidden');
+
+    if (this.puzzleTimerId) {
+      clearInterval(this.puzzleTimerId);
+      this.puzzleTimerId = null;
+    }
+
+    if (timedSeconds > 0 && this.puzzleTimerWrap) {
+      this.puzzleTimerWrap.classList.remove('is-hidden');
+      const start = performance.now();
+      const totalMs = timedSeconds * 1000;
+      this.puzzleTimerId = setInterval(() => {
+        const remMs = Math.max(0, totalMs - (performance.now() - start));
+        const pct = (remMs / totalMs) * 100;
+        if (this.puzzleTimerText) this.puzzleTimerText.textContent = `${(remMs / 1000).toFixed(1)}s`;
+        if (this.puzzleTimerFill) this.puzzleTimerFill.style.width = `${pct.toFixed(1)}%`;
+
+        if (remMs <= 0) {
+          clearInterval(this.puzzleTimerId);
+          this.puzzleTimerId = null;
+          this.breakerState = [false, true, false, true];
+          this.renderBreakers();
+          this.openPowerPuzzle(this._onSolvePuzzle, this._onClosePuzzle, this.hardPuzzle, timedSeconds);
+        }
+      }, 50);
+    } else if (this.puzzleTimerWrap) {
+      this.puzzleTimerWrap.classList.add('is-hidden');
+    }
   }
 
   closePowerPuzzle() {
+    if (this.puzzleTimerId) {
+      clearInterval(this.puzzleTimerId);
+      this.puzzleTimerId = null;
+    }
     if (this.puzzleModal) this.puzzleModal.classList.add('is-hidden');
     if (this._onClosePuzzle) {
       const cb = this._onClosePuzzle;
@@ -1320,6 +1368,10 @@ class LockedWardApp {
     this.renderBreakers();
 
     if (this.breakerState.every(Boolean)) {
+      if (this.puzzleTimerId) {
+        clearInterval(this.puzzleTimerId);
+        this.puzzleTimerId = null;
+      }
       const solveCb = this._onSolvePuzzle;
       this._onSolvePuzzle = null;
       this._onClosePuzzle = null;

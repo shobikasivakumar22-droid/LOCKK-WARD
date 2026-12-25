@@ -115,9 +115,18 @@
           <div class="note-card puzzle-card">
             <p class="eyebrow mono-label">CIRCUIT OVERRIDE // 240V</p>
             <h3 id="puzzle-title" class="note-title">SECTOR BREAKER PANEL</h3>
-            <p class="puzzle-desc">
+            <p id="puzzle-desc" class="puzzle-desc">
               Align all 4 circuit breakers to <strong>ONLINE</strong> to restore hospital electricity. Toggling a breaker also flips its next linked node.
             </p>
+            <div id="puzzle-timer-wrap" class="puzzle-timer-wrap is-hidden">
+              <div class="puzzle-timer-head">
+                <span class="mono-label">OVERLOAD TIMER</span>
+                <span id="puzzle-timer-text" class="mono-label status-alert">15.0s</span>
+              </div>
+              <div class="battery-track puzzle-track">
+                <div id="puzzle-timer-fill" class="puzzle-timer-fill"></div>
+              </div>
+            </div>
             <div id="breaker-grid" class="breaker-grid">
               <button type="button" class="breaker-btn" data-breaker="0">
                 <span class="breaker-led"></span>
@@ -394,7 +403,7 @@
                   </div>
                   <div class="level-body">
                     <span class="level-code mono-label">SECTOR 03</span>
-                    <strong class="level-name">Isolation Wing 04</strong>
+                    <strong class="level-name">Emergency Theatre</strong>
                     <div class="level-difficulty">
                       <span class="mono-label">HIGH</span>
                       <span class="diff-bars" aria-hidden="true">
@@ -598,7 +607,7 @@
     <!-- Bottom telemetry footer -->
     <footer class="ward-footer">
       <span id="hud-status" class="mono-label">STATE: INITIALIZING</span>
-      <span class="mono-label">PHASE 12 &bull; LEVEL 2: PATIENT WARD 301</span>
+      <span class="mono-label">PHASE 13 &bull; LEVEL 3: EMERGENCY THEATRE</span>
     </footer>
   </div>
 

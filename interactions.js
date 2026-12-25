@@ -195,19 +195,72 @@ const SECTOR_INTERACTABLES = {
     {
       id: 's3-note-1',
       type: 'note',
-      x: 575,
-      y: 134,
-      label: 'Quarantine Order',
-      title: 'WING 04 POWER OVERRIDE',
-      body: 'To unseal the Containment Powered Door, locate the Voltage Coil inside Cell 4B, toggle the Decontamination Switch, and restore the Wing 04 Breaker Panel.',
+      x: 490,
+      y: 350,
+      label: 'Surgical Log',
+      title: 'EMERGENCY THEATRE — OVERRIDE',
+      body: 'The Generator Control door is locked. Find the Scrub Key in Trauma Isolation, unlock Scrub & Prep Bay for the Generator Keycard & Voltage Coil, grab the Surgical Fuse in the Operating Theatre, flip BOTH switches, and solve the 15s timed Breaker Panel!',
     },
     {
-      id: 's3-fuse-1',
+      id: 's3-key-scrub',
+      type: 'key',
+      x: 310,
+      y: 610,
+      label: 'Scrub Bay Key',
+      keyId: 'key-scrub',
+    },
+    {
+      id: 's3-door-scrub',
+      type: 'lockedDoor',
+      x: 150,
+      y: 268,
+      w: 110,
+      h: 20,
+      label: 'Scrub Bay Door',
+      requiredKey: 'key-scrub',
+      requiredKeyName: 'Scrub Bay Key',
+    },
+    {
+      id: 's3-key-gen',
+      type: 'key',
+      x: 110,
+      y: 195,
+      label: 'Generator Keycard',
+      keyId: 'key-gen',
+    },
+    {
+      id: 's3-coil-3',
       type: 'component',
-      x: 240,
-      y: 590,
+      x: 280,
+      y: 115,
       label: 'Voltage Coil',
       componentId: 'comp-coil-3',
+    },
+    {
+      id: 's3-fuse-3',
+      type: 'component',
+      x: 690,
+      y: 175,
+      label: 'Surgical Fuse',
+      componentId: 'comp-fuse-3',
+    },
+    {
+      id: 's3-medkit-3',
+      type: 'medkit',
+      x: 140,
+      y: 510,
+      label: 'Medical Kit',
+    },
+    {
+      id: 's3-door-gen',
+      type: 'lockedDoor',
+      x: 848,
+      y: 310,
+      w: 20,
+      h: 100,
+      label: 'Generator Door',
+      requiredKey: 'key-gen',
+      requiredKeyName: 'Generator Keycard',
     },
     {
       id: 's3-cabinet-1',
@@ -222,26 +275,43 @@ const SECTOR_INTERACTABLES = {
     {
       id: 's3-battery-1',
       type: 'battery',
-      x: 160,
-      y: 520,
+      x: 455,
+      y: 590,
+      label: 'Lithium Battery',
+    },
+    {
+      id: 's3-battery-2',
+      type: 'battery',
+      x: 920,
+      y: 105,
       label: 'Lithium Battery',
     },
     {
       id: 's3-switch-1',
       type: 'switch',
       x: 408,
-      y: 280,
-      label: 'Decontamination Switch',
-      light: { x: 600, y: 520, radius: 220, color: '94, 234, 212' },
+      y: 230,
+      label: 'Scrub Light Switch',
+      light: { x: 590, y: 310, radius: 240, color: '94, 234, 212' },
+    },
+    {
+      id: 's3-switch-2',
+      type: 'switch',
+      x: 868,
+      y: 440,
+      label: 'Generator Aux Switch',
+      light: { x: 1040, y: 360, radius: 250, color: '56, 189, 248' },
     },
     {
       id: 's3-panel-1',
       type: 'panel',
-      x: 610,
-      y: 565,
-      label: 'Wing 04 Breaker Panel',
-      requiredComponent: 'comp-coil-3',
-      requiredComponentName: 'Voltage Coil',
+      x: 1040,
+      y: 360,
+      label: 'Theatre Breaker Panel',
+      requiredComponents: ['comp-coil-3', 'comp-fuse-3'],
+      requiredComponentName: 'Coil & Surgical Fuse',
+      requiresAllSwitches: true,
+      timedSeconds: 15,
     },
     {
       id: 's3-door-1',
@@ -250,7 +320,7 @@ const SECTOR_INTERACTABLES = {
       y: 300,
       w: 18,
       h: 120,
-      label: 'Containment Powered Door',
+      label: 'Theatre Powered Exit',
     },
   ],
 };
@@ -288,15 +358,19 @@ class InteractiveManager {
    * Milestones: Component collected (33%), Switch ON (33%), Panel Solved (34%).
    */
   getPowerProgress() {
-    let pct = 0;
-    const hasComp = this.items.some((i) => i.type === 'component' && i.collected);
-    const switchOn = this.items.some((i) => i.type === 'switch' && i.isOn);
+    const comps = this.items.filter((i) => i.type === 'component');
+    const switches = this.items.filter((i) => i.type === 'switch');
     const panelDone = this.items.some((i) => i.type === 'panel' && i.powered);
 
-    if (hasComp) pct += 33;
-    if (switchOn) pct += 33;
-    if (panelDone) pct += 34;
-    return pct;
+    const compPct = comps.length
+      ? (comps.filter((i) => i.collected).length / comps.length) * 33
+      : 33;
+    const switchPct = switches.length
+      ? (switches.filter((i) => i.isOn).length / switches.length) * 33
+      : 33;
+    const panelPct = panelDone ? 34 : 0;
+
+    return Math.round(compPct + switchPct + panelPct);
   }
 
   restoreSectorPower() {
@@ -540,6 +614,10 @@ class InteractiveManager {
         }
         if (!this.hasPanelRequirements(item)) {
           this.showToast(`Missing ${item.requiredComponentName}! Search the sector first.`);
+          return;
+        }
+        if (item.requiresAllSwitches && !this.items.filter((i) => i.type === 'switch').every((i) => i.isOn)) {
+          this.showToast('Activate ALL sector light switches before overriding this panel!');
           return;
         }
         if (callbacks.onOpenPowerPuzzle) {
