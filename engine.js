@@ -16,6 +16,7 @@ class InputManager {
     this.keysDown = new Set();
     this.keysPressed = new Set();
     this.keysReleased = new Set();
+    this.virtualMove = { x: 0, y: 0 };
 
     this.pointer = {
       x: engine.width * 0.5,
@@ -68,7 +69,28 @@ class InputManager {
     this.keysDown.clear();
     this.keysPressed.clear();
     this.keysReleased.clear();
+    this.virtualMove.x = 0;
+    this.virtualMove.y = 0;
     this.pointer.down = false;
+  }
+
+  /**
+   * Trigger a single-frame virtual key press (for touch action buttons).
+   * @param {string} key
+   */
+  triggerVirtualKey(key) {
+    const k = key.toLowerCase();
+    this.keysPressed.add(k);
+  }
+
+  /**
+   * Set virtual D-Pad / joystick movement axis (-1..1).
+   * @param {number} x
+   * @param {number} y
+   */
+  setVirtualMove(x, y) {
+    this.virtualMove.x = x;
+    this.virtualMove.y = y;
   }
 
   _onPointerMove(event) {
@@ -104,18 +126,23 @@ class InputManager {
    * @returns {{ x: number, y: number }}
    */
   getMoveVector() {
-    let x = 0;
-    let y = 0;
+    let x = this.virtualMove.x;
+    let y = this.virtualMove.y;
 
     if (this.isDown('a') || this.isDown('arrowleft')) x -= 1;
     if (this.isDown('d') || this.isDown('arrowright')) x += 1;
     if (this.isDown('w') || this.isDown('arrowup')) y -= 1;
     if (this.isDown('s') || this.isDown('arrowdown')) y += 1;
 
+    x = Math.max(-1, Math.min(1, x));
+    y = Math.max(-1, Math.min(1, y));
+
     if (x !== 0 && y !== 0) {
-      const inv = 1 / Math.SQRT2;
-      x *= inv;
-      y *= inv;
+      const len = Math.hypot(x, y);
+      if (len > 1) {
+        x /= len;
+        y /= len;
+      }
     }
 
     return { x, y };
@@ -339,6 +366,7 @@ class GameEngine {
     this.running = true;
     this.resize();
     window.addEventListener('resize', this._onResize);
+    window.addEventListener('orientationchange', this._onResize);
     this.input.attach();
     this.lastTimestamp = performance.now();
     this.rafId = requestAnimationFrame(this._loop);
@@ -352,6 +380,7 @@ class GameEngine {
       this.rafId = null;
     }
     window.removeEventListener('resize', this._onResize);
+    window.removeEventListener('orientationchange', this._onResize);
     this.input.detach();
   }
 

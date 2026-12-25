@@ -1178,6 +1178,9 @@ class LockedWardApp {
     this.hudClock = document.getElementById('hud-clock');
     this.hudMenuBtn = document.getElementById('btn-hud-menu');
     this.hudMuteBtn = document.getElementById('btn-hud-mute');
+    this.hudTouchBtn = document.getElementById('btn-hud-touch');
+    this.touchControls = document.getElementById('touch-controls');
+    this.touchEnabled = window.matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
     this.continueBtn = document.getElementById('btn-continue');
     this.continueLabel = document.getElementById('continue-label');
     this.audio = new AudioManager();
@@ -1272,6 +1275,7 @@ class LockedWardApp {
     this.updateLevelSelectionUI();
     this.updateContinueButtonUI();
     this.updateMuteUI();
+    this.updateTouchUI();
 
     const unlockOnce = () => {
       this.audio.unlock();
@@ -1358,6 +1362,41 @@ class LockedWardApp {
         this.audio.unlock();
         this.audio.toggleMute();
         this.updateMuteUI();
+      });
+    }
+    if (this.hudTouchBtn) {
+      this.hudTouchBtn.addEventListener('click', () => {
+        this.touchEnabled = !this.touchEnabled;
+        this.updateTouchUI();
+      });
+    }
+
+    // Virtual Touch D-Pad & Action Buttons
+    if (this.touchControls) {
+      this.touchControls.querySelectorAll('[data-move]').forEach((btn) => {
+        const [mx, my] = btn.getAttribute('data-move').split(',').map(Number);
+        const startMove = (e) => {
+          e.preventDefault();
+          this.audio.unlock();
+          this.engine.input.setVirtualMove(mx, my);
+        };
+        const stopMove = (e) => {
+          e.preventDefault();
+          this.engine.input.setVirtualMove(0, 0);
+        };
+        btn.addEventListener('pointerdown', startMove);
+        btn.addEventListener('pointerup', stopMove);
+        btn.addEventListener('pointerleave', stopMove);
+        btn.addEventListener('pointercancel', stopMove);
+      });
+
+      this.touchControls.querySelectorAll('[data-vkey]').forEach((btn) => {
+        const vkey = btn.getAttribute('data-vkey');
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          this.audio.unlock();
+          this.engine.input.triggerVirtualKey(vkey);
+        });
       });
     }
     if (this.hudPauseBtn) {
@@ -1520,6 +1559,15 @@ class LockedWardApp {
     if (muteInput) muteInput.checked = this.audio.muted;
   }
 
+  updateTouchUI() {
+    if (this.hudTouchBtn) {
+      this.hudTouchBtn.textContent = this.touchEnabled ? 'TOUCH: ON' : 'TOUCH: OFF';
+    }
+    if (this.touchControls) {
+      this.touchControls.classList.toggle('is-hidden', !(this.touchEnabled && this.state === 'ACTIVE'));
+    }
+  }
+
   showScreen(screenName) {
     this.activeScreen = screenName;
     document.querySelectorAll('.menu-screen').forEach((screen) => {
@@ -1547,6 +1595,7 @@ class LockedWardApp {
       if (this.hudMenuBtn) this.hudMenuBtn.classList.remove('is-hidden');
       if (this.ingameTopHud) this.ingameTopHud.classList.remove('is-hidden');
       if (this.gameplayHud) this.gameplayHud.classList.remove('is-hidden');
+      this.updateTouchUI();
       this.engine.scenes.switchTo('ward', { levelId: targetLevel, resumeState });
     });
   }
@@ -1589,6 +1638,7 @@ class LockedWardApp {
     if (this.hudMenuBtn) this.hudMenuBtn.classList.add('is-hidden');
     if (this.ingameTopHud) this.ingameTopHud.classList.add('is-hidden');
     if (this.gameplayHud) this.gameplayHud.classList.add('is-hidden');
+    this.updateTouchUI();
     this.showScreen('main');
     this.engine.scenes.switchTo('menuBackdrop');
     this.updateHudStatus(true);

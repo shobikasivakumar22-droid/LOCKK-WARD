@@ -28,6 +28,9 @@
         <span class="mono-label">CAM-04 // ST. JUDE ANNEX</span>
       </div>
       <div class="ward-meta">
+        <button id="btn-hud-touch" type="button" class="hud-btn mono-label" title="Toggle Touch Controls">
+          TOUCH: AUTO
+        </button>
         <button id="btn-hud-mute" type="button" class="hud-btn mono-label" title="Toggle Mute [M]">
           AUDIO: ON
         </button>
@@ -235,6 +238,22 @@
                 <span class="menu-btn-label">Close [ESC]</span>
               </button>
             </div>
+          </div>
+        </div>
+
+        <!-- Mobile / Tablet Touch Controls Overlay -->
+        <div id="touch-controls" class="touch-controls is-hidden" aria-label="Touch Controls">
+          <div class="touch-dpad" role="group" aria-label="Movement Pad">
+            <button type="button" class="touch-btn touch-up" data-move="0,-1" aria-label="Move Up">&#9650;</button>
+            <button type="button" class="touch-btn touch-left" data-move="-1,0" aria-label="Move Left">&#9664;</button>
+            <button type="button" class="touch-btn touch-right" data-move="1,0" aria-label="Move Right">&#9654;</button>
+            <button type="button" class="touch-btn touch-down" data-move="0,1" aria-label="Move Down">&#9660;</button>
+          </div>
+          <div class="touch-actions" role="group" aria-label="Action Buttons">
+            <button type="button" class="touch-act-btn touch-act--primary" data-vkey="e">ACT [E]</button>
+            <button type="button" class="touch-act-btn" data-vkey="f">TORCH</button>
+            <button type="button" class="touch-act-btn" data-vkey="r">BATT</button>
+            <button type="button" class="touch-act-btn" data-vkey="h">HEAL</button>
           </div>
         </div>
 
@@ -779,7 +798,7 @@
     <!-- Bottom telemetry footer -->
     <footer class="ward-footer">
       <span id="hud-status" class="mono-label">STATE: INITIALIZING</span>
-      <span class="mono-label">PHASE 22 &bull; WIN &amp; LOSE SYSTEMS</span>
+      <span class="mono-label">PHASE 23 &bull; RESPONSIVE &amp; TOUCH</span>
     </footer>
   </div>
 

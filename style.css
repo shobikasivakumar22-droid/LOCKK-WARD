@@ -1536,3 +1536,158 @@ body::before {
     transform: scale(1) translateY(0);
   }
 }
+
+/* ==========================================================================
+   Phase 23: Touch Controls & Responsive Desktop/Tablet/Mobile Optimization
+   ========================================================================== */
+
+#gameCanvas,
+.touch-controls,
+.touch-btn,
+.touch-act-btn {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.touch-controls {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 58px;
+  z-index: 7;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.touch-dpad {
+  position: relative;
+  width: 118px;
+  height: 118px;
+  pointer-events: auto;
+}
+
+.touch-btn {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
+  background: rgba(10, 18, 22, 0.72);
+  border: 1px solid var(--border-clinical);
+  color: var(--accent-sterile);
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.touch-btn:active,
+.touch-act-btn:active {
+  background: rgba(94, 234, 212, 0.25);
+  transform: scale(0.95);
+}
+
+.touch-up { top: 0; left: 40px; }
+.touch-down { bottom: 0; left: 40px; }
+.touch-left { top: 40px; left: 0; }
+.touch-right { top: 40px; right: 0; }
+
+.touch-actions {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.touch-act-btn {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgba(10, 18, 22, 0.75);
+  border: 1px solid var(--border-steel);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+
+.touch-act--primary {
+  border-color: var(--accent-sterile);
+  color: var(--accent-sterile);
+  background: rgba(14, 34, 38, 0.82);
+}
+
+/* Tablet & Small Laptop Breakpoint */
+@media (max-width: 1024px) {
+  .ingame-top-hud {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    padding: 5px 8px;
+    gap: 6px;
+  }
+
+  .gameplay-hud {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    padding: 5px 8px;
+  }
+
+  .health-track,
+  .battery-track {
+    width: 54px;
+  }
+}
+
+/* Mobile Portrait & Landscape Optimization */
+@media (max-width: 680px), (max-height: 520px) {
+  .app-shell {
+    padding: 4px 6px;
+    gap: 4px;
+  }
+
+  .ward-header,
+  .ward-footer {
+    width: 100%;
+    font-size: 0.62rem;
+  }
+
+  #game-wrapper {
+    width: min(100%, calc((100vh - 64px) * (16 / 9)));
+  }
+
+  .objective-pill {
+    display: none;
+  }
+
+  .tutorial-banner {
+    top: 42px;
+    padding: 4px 10px;
+    font-size: 0.7rem;
+  }
+
+  .touch-dpad {
+    width: 96px;
+    height: 96px;
+  }
+
+  .touch-btn {
+    width: 32px;
+    height: 32px;
+    font-size: 0.75rem;
+  }
+
+  .touch-up { left: 32px; }
+  .touch-down { left: 32px; }
+  .touch-left { top: 32px; }
+  .touch-right { top: 32px; }
+
+  .touch-act-btn {
+    padding: 7px 9px;
+    font-size: 0.65rem;
+  }
+}
