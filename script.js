@@ -8,6 +8,7 @@
 
 const { Collision, Scene, GameEngine } = window.LockedWardEngine;
 const Player = window.Player;
+const HospitalEnvironment = window.HospitalEnvironment;
 
 const APP_CONFIG = {
   STORAGE_KEY: 'lockedWardSettings_v1',
@@ -256,7 +257,7 @@ class WardGameplayScene extends Scene {
     this.app = app;
     this.levelId = 1;
     this.level = LEVELS[1];
-    this.walls = [];
+    this.environment = new HospitalEnvironment(1);
     this.particles = createDustParticles(36, 1280, 720);
 
     this.player = new Player({
@@ -274,23 +275,12 @@ class WardGameplayScene extends Scene {
   enter(data = {}) {
     this.levelId = data.levelId || this.app.selectedLevel || 1;
     this.level = LEVELS[this.levelId] || LEVELS[1];
+    this.environment = new HospitalEnvironment(this.levelId);
 
     this.player.reset(this.level.spawn.x, this.level.spawn.y);
     this.player.flashlightOn = true;
     this.bannerTimer = 3.0;
     this.inExitZone = false;
-
-    // Outer perimeter walls (48px thick) + sector obstacles
-    const w = 1280;
-    const h = 720;
-    const t = 48;
-    this.walls = [
-      { x: 0, y: 0, w, h: t, label: 'NORTH WALL', kind: 'wall' },
-      { x: 0, y: h - t, w, h: t, label: 'SOUTH WALL', kind: 'wall' },
-      { x: 0, y: 0, w: t, h, label: 'WEST WALL', kind: 'wall' },
-      { x: w - t, y: 0, w: t, h, label: 'EAST WALL', kind: 'wall' },
-      ...this.level.obstacles,
-    ];
 
     this.app.updateHudStatus(this.player.flashlightOn);
   }
@@ -314,7 +304,7 @@ class WardGameplayScene extends Scene {
       this.showDebug = !this.showDebug;
     }
 
-    this.player.update(dt, engine, this.walls);
+    this.player.update(dt, engine, this.environment.solids);
 
     this.inExitZone = Collision.circleIntersectsRect(
       this.player,
@@ -335,23 +325,8 @@ class WardGameplayScene extends Scene {
     const h = engine.height;
     const t = engine.elapsedTime;
 
-    // 1. Tiled hospital floor
-    ctx.fillStyle = '#070b0e';
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.strokeStyle = 'rgba(120, 160, 160, 0.06)';
-    ctx.lineWidth = 1;
-    const tile = 48;
-    ctx.beginPath();
-    for (let x = 0; x <= w; x += tile) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-    }
-    for (let y = 0; y <= h; y += tile) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-    }
-    ctx.stroke();
+    // 1. Detailed abandoned hospital rooms, floors, decals, shadows & furniture
+    this.environment.renderBase(ctx, t);
 
     // 2. Exit / Airlock Zone
     const ez = this.level.exitZone;
@@ -371,13 +346,11 @@ class WardGameplayScene extends Scene {
     ctx.fillText('EXIT', ez.x + ez.w / 2, ez.y + ez.h / 2 + 4);
     ctx.restore();
 
-    // 3. Solid walls & detailed 2D hospital objects
-    for (const wall of this.walls) {
-      this.renderHospitalObject(ctx, wall);
-    }
-
-    // 4. 2D Hospital Survivor Player Character
+    // 3. 2D Hospital Survivor Player Character
     this.player.render(ctx);
+
+    // 4. Localized flickering hospital lighting pools
+    this.environment.renderLighting(ctx, t, this.app.settings.flicker);
 
     // 5. Darkness & directional flashlight cone
     if (this.player.flashlightOn) {
@@ -465,49 +438,8 @@ class WardGameplayScene extends Scene {
       );
       ctx.strokeStyle = 'rgba(239, 68, 68, 0.7)';
       ctx.lineWidth = 1;
-      for (const wall of this.walls) {
+      for (const wall of this.environment.solids) {
         ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
-      }
-    }
-    ctx.restore();
-  }
-
-  /**
-   * Render detailed 2D hospital furniture/walls for each solid object.
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {{ x: number, y: number, w: number, h: number, label?: string, kind?: string }} obj
-   */
-  renderHospitalObject(ctx, obj) {
-    ctx.save();
-    if (obj.kind === 'wall' || (obj.label && obj.label.includes('WALL'))) {
-      ctx.fillStyle = '#0b1216';
-      ctx.fillRect(obj.x, obj.y, obj.w, obj.h);
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(obj.x, obj.y, obj.w, obj.h);
-    } else if (obj.label && (obj.label.includes('BED') || obj.label.includes('GURNEY'))) {
-      // Hospital bed / gurney with mattress & pillow
-      ctx.fillStyle = '#142026';
-      ctx.fillRect(obj.x, obj.y, obj.w, obj.h);
-      ctx.strokeStyle = '#475569';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(obj.x, obj.y, obj.w, obj.h);
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(obj.x + 6, obj.y + 6, obj.w - 12, obj.h - 12);
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillRect(obj.x + 10, obj.y + 10, 20, obj.h - 20);
-    } else {
-      // Desks, stations, pillars, barricades
-      ctx.fillStyle = '#0f181d';
-      ctx.fillRect(obj.x, obj.y, obj.w, obj.h);
-      ctx.strokeStyle = 'rgba(94, 234, 212, 0.22)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(obj.x, obj.y, obj.w, obj.h);
-      if (obj.label) {
-        ctx.fillStyle = 'rgba(148, 163, 184, 0.42)';
-        ctx.font = '500 10px "Share Tech Mono", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(obj.label, obj.x + obj.w / 2, obj.y + obj.h / 2 + 3);
       }
     }
     ctx.restore();
