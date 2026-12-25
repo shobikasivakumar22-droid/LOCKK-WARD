@@ -79,11 +79,11 @@ const LEVELS = {
   },
   5: {
     code: 'SECTOR 05',
-    name: 'Sub-Basement Morgue',
-    unlocked: false,
-    tint: 'rgba(148, 163, 184, ',
-    doorAlert: 'rgba(185, 28, 28, ',
-    spawn: { x: 150, y: 360 },
+    name: 'Underground Generator',
+    unlocked: true,
+    tint: 'rgba(94, 234, 212, ',
+    doorAlert: 'rgba(220, 38, 38, ',
+    spawn: { x: 105, y: 360 },
     exitZone: { x: 1170, y: 300, w: 62, h: 120 },
     obstacles: [],
   },
@@ -319,6 +319,7 @@ class WardGameplayScene extends Scene {
     this.app.closePauseModal();
     this.app.closeInventoryModal();
     this.app.closeLevelCompleteModal();
+    this.app.closeVictoryModal();
     this.syncAllHud();
   }
 
@@ -597,24 +598,34 @@ class WardGameplayScene extends Scene {
       this.score += 1000;
       this.levelCompleteOpen = true;
       this.app.updateScoreUI(this.score);
-      this.app.openLevelCompleteModal(
-        this.level,
-        this.score,
-        this.sectorTimer,
-        this.interactives.inventory.reduce((s, i) => s + i.count, 0),
-        () => {
-          const nextId = this.levelId + 1;
-          if (LEVELS[nextId] && LEVELS[nextId].unlocked) {
-            this.app.selectedLevel = nextId;
-            this.app.updateLevelSelectionUI();
-            this.app.startGame();
-          } else {
-            this.app.returnToMenu();
-          }
-        },
-        () => this.enter({ levelId: this.levelId }),
-        () => this.app.returnToMenu()
-      );
+      if (this.levelId === 5) {
+        this.app.openVictoryModal(
+          this.score,
+          this.sectorTimer,
+          this.health,
+          () => this.enter({ levelId: 5 }),
+          () => this.app.returnToMenu()
+        );
+      } else {
+        this.app.openLevelCompleteModal(
+          this.level,
+          this.score,
+          this.sectorTimer,
+          this.interactives.inventory.reduce((s, i) => s + i.count, 0),
+          () => {
+            const nextId = this.levelId + 1;
+            if (LEVELS[nextId] && LEVELS[nextId].unlocked) {
+              this.app.selectedLevel = nextId;
+              this.app.updateLevelSelectionUI();
+              this.app.startGame();
+            } else {
+              this.app.returnToMenu();
+            }
+          },
+          () => this.enter({ levelId: this.levelId }),
+          () => this.app.returnToMenu()
+        );
+      }
     }
 
     for (const p of this.particles) {
@@ -939,6 +950,14 @@ class LockedWardApp {
     this.replayLevelBtn = document.getElementById('btn-replay-level');
     this.completeMenuBtn = document.getElementById('btn-complete-menu');
 
+    this.victoryModal = document.getElementById('victory-modal');
+    this.victoryScore = document.getElementById('victory-score');
+    this.victoryTime = document.getElementById('victory-time');
+    this.victoryHp = document.getElementById('victory-hp');
+    this.victoryRank = document.getElementById('victory-rank');
+    this.victoryReplayBtn = document.getElementById('btn-victory-replay');
+    this.victoryMenuBtn = document.getElementById('btn-victory-menu');
+
     this.inventoryModal = document.getElementById('inventory-modal');
     this.invModalGrid = document.getElementById('inv-modal-grid');
     this.invCountLabel = document.getElementById('inv-count-label');
@@ -1191,6 +1210,7 @@ class LockedWardApp {
     this.closePauseModal();
     this.closeInventoryModal();
     this.closeLevelCompleteModal();
+    this.closeVictoryModal();
     if (this.tutorialBanner) this.tutorialBanner.classList.add('is-hidden');
     if (this.titleOverlay) this.titleOverlay.classList.remove('is-hidden');
     if (this.hudMenuBtn) this.hudMenuBtn.classList.add('is-hidden');
@@ -1306,6 +1326,30 @@ class LockedWardApp {
 
   closeLevelCompleteModal() {
     if (this.levelCompleteModal) this.levelCompleteModal.classList.add('is-hidden');
+  }
+
+  openVictoryModal(score, seconds, hp, onReplay, onMenu) {
+    if (this.victoryScore) this.victoryScore.textContent = String(score).padStart(4, '0');
+    if (this.victoryTime) {
+      const total = Math.floor(seconds);
+      const mins = String(Math.floor(total / 60)).padStart(2, '0');
+      const secs = String(total % 60).padStart(2, '0');
+      this.victoryTime.textContent = `${mins}:${secs}`;
+    }
+    if (this.victoryHp) this.victoryHp.textContent = `${Math.round(hp)}`;
+    if (this.victoryRank) {
+      let rank = 'B';
+      if (hp >= 80 && seconds <= 120) rank = 'S';
+      else if (hp >= 50) rank = 'A';
+      this.victoryRank.textContent = rank;
+    }
+    if (this.victoryReplayBtn) this.victoryReplayBtn.onclick = () => onReplay();
+    if (this.victoryMenuBtn) this.victoryMenuBtn.onclick = () => onMenu();
+    if (this.victoryModal) this.victoryModal.classList.remove('is-hidden');
+  }
+
+  closeVictoryModal() {
+    if (this.victoryModal) this.victoryModal.classList.add('is-hidden');
   }
 
   updatePowerUI(percent) {

@@ -166,6 +166,43 @@
           <span id="tutorial-text" class="tutorial-text">Use WASD or Arrow Keys to move through Reception Ward.</span>
         </div>
 
+        <!-- Final Victory Sequence Modal (Sector 05) -->
+        <div id="victory-modal" class="note-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
+          <div class="note-card victory-card">
+            <p class="eyebrow mono-label">ST. JUDE ANNEX &bull; GRID 100% ONLINE</p>
+            <h3 id="victory-title" class="game-title victory-title">LOCKED WARD ESCAPED</h3>
+            <p class="victory-epilogue">
+              The Underground Generator roars back to life. Containment seals disengage across every floor as the surface elevator carries you out of the dark.
+            </p>
+            <div class="complete-stats victory-stats">
+              <div class="complete-stat">
+                <span class="mono-label">FINAL SCORE</span>
+                <strong id="victory-score">0000</strong>
+              </div>
+              <div class="complete-stat">
+                <span class="mono-label">TIME</span>
+                <strong id="victory-time">00:00</strong>
+              </div>
+              <div class="complete-stat">
+                <span class="mono-label">HEALTH</span>
+                <strong id="victory-hp">100</strong>
+              </div>
+              <div class="complete-stat">
+                <span class="mono-label">RANK</span>
+                <strong id="victory-rank">S</strong>
+              </div>
+            </div>
+            <div class="panel-actions complete-actions">
+              <button id="btn-victory-replay" type="button" class="menu-btn menu-btn--primary compact">
+                <span class="menu-btn-label">Replay Finale</span>
+              </button>
+              <button id="btn-victory-menu" type="button" class="menu-btn compact">
+                <span class="menu-btn-label">Main Menu</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- Level Completion Screen -->
         <div id="level-complete-modal" class="note-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="complete-title">
           <div class="note-card complete-card">
@@ -332,7 +369,7 @@
             <div class="panel-card panel-card--wide">
               <div class="panel-head panel-head--split">
                 <div>
-                  <p class="eyebrow mono-label">SECTOR ACCESS &bull; 4/5 UNLOCKED</p>
+                  <p class="eyebrow mono-label">SECTOR ACCESS &bull; 5/5 UNLOCKED</p>
                   <h2 class="panel-title">LEVEL SELECTION</h2>
                 </div>
                 <span id="level-feedback" class="mono-label level-feedback">
@@ -437,21 +474,21 @@
                   </div>
                 </button>
 
-                <!-- Card 5 (Locked) -->
+                <!-- Card 5 (Unlocked in Phase 15) -->
                 <button
                   type="button"
-                  class="level-card is-locked"
+                  class="level-card"
                   data-level="5"
-                  data-locked="true"
+                  data-locked="false"
                   aria-pressed="false"
                 >
                   <div class="level-thumb">
-                    <img src="assets/images/level-05-morgue.svg" alt="Sub-Basement Morgue" />
-                    <span class="lock-badge is-locked-badge mono-label">&#128274; LOCKED</span>
+                    <img src="assets/images/level-05-morgue.svg" alt="Underground Generator" />
+                    <span class="lock-badge is-unlocked mono-label">UNLOCKED</span>
                   </div>
                   <div class="level-body">
                     <span class="level-code mono-label">SECTOR 05</span>
-                    <strong class="level-name">Sub-Basement Morgue</strong>
+                    <strong class="level-name">Underground Generator</strong>
                     <div class="level-difficulty">
                       <span class="mono-label">EXTREME</span>
                       <span class="diff-bars is-danger" aria-hidden="true">
@@ -607,7 +644,7 @@
     <!-- Bottom telemetry footer -->
     <footer class="ward-footer">
       <span id="hud-status" class="mono-label">STATE: INITIALIZING</span>
-      <span class="mono-label">PHASE 14 &bull; LEVEL 4: SOUTH ISOLATION</span>
+      <span class="mono-label">PHASE 15 &bull; LEVEL 5: UNDERGROUND GENERATOR</span>
     </footer>
   </div>
 
