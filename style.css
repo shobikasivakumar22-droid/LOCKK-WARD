@@ -1217,3 +1217,66 @@ body::before {
   font-size: 0.65rem;
   color: var(--accent-sterile);
 }
+
+/* ==========================================================================
+   Phase 11: Tutorial Banner & Level Completion Screen
+   ========================================================================== */
+
+.tutorial-banner {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  background: rgba(6, 13, 17, 0.9);
+  border: 1px solid var(--border-clinical);
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+  max-width: 90%;
+}
+
+.tutorial-tag {
+  color: var(--accent-sterile);
+  font-size: 0.68rem;
+}
+
+.tutorial-text {
+  font-size: 0.8rem;
+  color: var(--text-primary);
+}
+
+.complete-card {
+  width: min(460px, 94%);
+  text-align: center;
+}
+
+.complete-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 6px 0;
+}
+
+.complete-stat {
+  padding: 10px 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-steel);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.complete-stat strong {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  color: var(--accent-sterile);
+}
+
+.complete-actions {
+  justify-content: center;
+}

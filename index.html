@@ -151,6 +151,45 @@
           </div>
         </div>
 
+        <!-- Level 1 Tutorial Banner -->
+        <div id="tutorial-banner" class="tutorial-banner is-hidden" aria-live="polite">
+          <span class="mono-label tutorial-tag">TUTORIAL</span>
+          <span id="tutorial-text" class="tutorial-text">Use WASD or Arrow Keys to move through Reception Ward.</span>
+        </div>
+
+        <!-- Level Completion Screen -->
+        <div id="level-complete-modal" class="note-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="complete-title">
+          <div class="note-card complete-card">
+            <p class="eyebrow mono-label">POWER RESTORED &bull; AIRLOCK CLEARED</p>
+            <h3 id="complete-title" class="panel-title">RECEPTION WARD COMPLETE</h3>
+            <div class="complete-stats">
+              <div class="complete-stat">
+                <span class="mono-label">FINAL SCORE</span>
+                <strong id="complete-score">0000</strong>
+              </div>
+              <div class="complete-stat">
+                <span class="mono-label">TIME</span>
+                <strong id="complete-time">00:00</strong>
+              </div>
+              <div class="complete-stat">
+                <span class="mono-label">ITEMS</span>
+                <strong id="complete-items">0</strong>
+              </div>
+            </div>
+            <div class="panel-actions complete-actions">
+              <button id="btn-next-level" type="button" class="menu-btn menu-btn--primary compact">
+                <span class="menu-btn-label">Next Sector</span>
+              </button>
+              <button id="btn-replay-level" type="button" class="menu-btn compact">
+                <span class="menu-btn-label">Replay</span>
+              </button>
+              <button id="btn-complete-menu" type="button" class="menu-btn compact">
+                <span class="menu-btn-label">Main Menu</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- Pause Modal -->
         <div id="pause-modal" class="note-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
           <div class="note-card pause-card">
@@ -275,7 +314,7 @@
             </nav>
 
             <p id="selected-level-pill" class="controls-hint mono-label">
-              ACTIVE SECTOR: SECTOR 01 &mdash; ADMISSION LOBBY
+              ACTIVE SECTOR: SECTOR 01 &mdash; RECEPTION WARD
             </p>
           </div>
 
@@ -307,7 +346,7 @@
                   </div>
                   <div class="level-body">
                     <span class="level-code mono-label">SECTOR 01</span>
-                    <strong class="level-name">Admission Lobby</strong>
+                    <strong class="level-name">Reception Ward</strong>
                     <div class="level-difficulty">
                       <span class="mono-label">LOW</span>
                       <span class="diff-bars" aria-hidden="true">
@@ -559,7 +598,7 @@
     <!-- Bottom telemetry footer -->
     <footer class="ward-footer">
       <span id="hud-status" class="mono-label">STATE: INITIALIZING</span>
-      <span class="mono-label">PHASE 10 &bull; HUD &amp; INVENTORY PANEL</span>
+      <span class="mono-label">PHASE 11 &bull; LEVEL 1: RECEPTION WARD</span>
     </footer>
   </div>
 

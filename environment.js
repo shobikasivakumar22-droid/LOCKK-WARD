@@ -9,7 +9,7 @@
 const SECTOR_ENVIRONMENTS = {
   1: {
     code: 'SECTOR 01',
-    name: 'Admission Lobby',
+    name: 'Reception Ward',
     tint: 'rgba(110, 231, 216, ',
     doorAlert: 'rgba(220, 38, 38, ',
     spawn: { x: 140, y: 360 },

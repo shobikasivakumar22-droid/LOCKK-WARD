@@ -19,7 +19,7 @@ const APP_CONFIG = {
 const LEVELS = {
   1: {
     code: 'SECTOR 01',
-    name: 'Admission Lobby',
+    name: 'Reception Ward',
     unlocked: true,
     tint: 'rgba(110, 231, 216, ',
     doorAlert: 'rgba(220, 38, 38, ',
@@ -277,6 +277,8 @@ class WardGameplayScene extends Scene {
     this.puzzleOpen = false;
     this.pauseOpen = false;
     this.inventoryOpen = false;
+    this.levelCompleteOpen = false;
+    this.hasMoved = false;
     this.showDebug = false;
     this.bannerTimer = 0;
     this.inExitZone = false;
@@ -299,6 +301,8 @@ class WardGameplayScene extends Scene {
     this.puzzleOpen = false;
     this.pauseOpen = false;
     this.inventoryOpen = false;
+    this.levelCompleteOpen = false;
+    this.hasMoved = false;
     this.bannerTimer = 3.0;
     this.inExitZone = false;
     this.exitScored = false;
@@ -308,6 +312,7 @@ class WardGameplayScene extends Scene {
     this.app.closePowerPuzzle();
     this.app.closePauseModal();
     this.app.closeInventoryModal();
+    this.app.closeLevelCompleteModal();
     this.syncAllHud();
   }
 
@@ -319,7 +324,27 @@ class WardGameplayScene extends Scene {
     this.app.updateScoreUI(this.score);
     this.app.updateTimerUI(this.sectorTimer);
     this.app.updateObjectiveUI(this.getCurrentObjective());
+    this.app.updateTutorialUI(this.levelId, this.getTutorialStep());
     this.app.updateHudStatus(this.player.flashlightOn);
+  }
+
+  getTutorialStep() {
+    if (this.levelId !== 1) return '';
+    if (!this.hasMoved) {
+      return 'Use WASD or Arrow Keys to move around Reception Ward.';
+    }
+    const hasComp = this.interactives.items.some((i) => i.type === 'component' && i.collected);
+    if (!hasComp) {
+      return 'Explore Emergency Bay A (top center) and press [E] to collect the Main Fuse.';
+    }
+    const switchOn = this.interactives.items.some((i) => i.type === 'switch' && i.isOn);
+    if (!switchOn) {
+      return 'Approach the Corridor Light Switch and press [E] to activate auxiliary lighting.';
+    }
+    if (!this.interactives.powerRestored) {
+      return 'Go to the Security Post Breaker Panel (bottom right), press [E], and align all 4 nodes.';
+    }
+    return 'Power restored! Walk through the Powered Exit Door on the right to complete Level 1.';
   }
 
   getCurrentObjective() {
@@ -369,6 +394,10 @@ class WardGameplayScene extends Scene {
   update(dt, engine) {
     if (this.bannerTimer > 0) {
       this.bannerTimer = Math.max(0, this.bannerTimer - dt);
+    }
+
+    if (this.levelCompleteOpen) {
+      return;
     }
 
     if (this.pauseOpen) {
@@ -473,6 +502,10 @@ class WardGameplayScene extends Scene {
     }
 
     this.player.update(dt, engine, this.environment.solids);
+    if (this.player.isMoving && !this.hasMoved) {
+      this.hasMoved = true;
+      this.app.updateTutorialUI(this.levelId, this.getTutorialStep());
+    }
     this.interactives.update(dt, this.player);
 
     // Battery drain while flashlight is on
@@ -493,7 +526,26 @@ class WardGameplayScene extends Scene {
     if (this.inExitZone && this.interactives.powerRestored && !this.exitScored) {
       this.exitScored = true;
       this.score += 1000;
+      this.levelCompleteOpen = true;
       this.app.updateScoreUI(this.score);
+      this.app.openLevelCompleteModal(
+        this.level,
+        this.score,
+        this.sectorTimer,
+        this.interactives.inventory.reduce((s, i) => s + i.count, 0),
+        () => {
+          const nextId = this.levelId + 1;
+          if (LEVELS[nextId] && LEVELS[nextId].unlocked) {
+            this.app.selectedLevel = nextId;
+            this.app.updateLevelSelectionUI();
+            this.app.startGame();
+          } else {
+            this.app.returnToMenu();
+          }
+        },
+        () => this.enter({ levelId: this.levelId }),
+        () => this.app.returnToMenu()
+      );
     }
 
     for (const p of this.particles) {
@@ -732,6 +784,18 @@ class LockedWardApp {
     this.resumeGameBtn = document.getElementById('btn-resume-game');
     this.pauseRestartBtn = document.getElementById('btn-pause-restart');
     this.pauseMenuBtn = document.getElementById('btn-pause-menu');
+
+    this.tutorialBanner = document.getElementById('tutorial-banner');
+    this.tutorialText = document.getElementById('tutorial-text');
+
+    this.levelCompleteModal = document.getElementById('level-complete-modal');
+    this.completeTitle = document.getElementById('complete-title');
+    this.completeScore = document.getElementById('complete-score');
+    this.completeTime = document.getElementById('complete-time');
+    this.completeItems = document.getElementById('complete-items');
+    this.nextLevelBtn = document.getElementById('btn-next-level');
+    this.replayLevelBtn = document.getElementById('btn-replay-level');
+    this.completeMenuBtn = document.getElementById('btn-complete-menu');
 
     this.inventoryModal = document.getElementById('inventory-modal');
     this.invModalGrid = document.getElementById('inv-modal-grid');
@@ -979,6 +1043,8 @@ class LockedWardApp {
     this.closePowerPuzzle();
     this.closePauseModal();
     this.closeInventoryModal();
+    this.closeLevelCompleteModal();
+    if (this.tutorialBanner) this.tutorialBanner.classList.add('is-hidden');
     if (this.titleOverlay) this.titleOverlay.classList.remove('is-hidden');
     if (this.hudMenuBtn) this.hudMenuBtn.classList.add('is-hidden');
     if (this.ingameTopHud) this.ingameTopHud.classList.add('is-hidden');
@@ -1062,6 +1128,37 @@ class LockedWardApp {
 
   closeInventoryModal() {
     if (this.inventoryModal) this.inventoryModal.classList.add('is-hidden');
+  }
+
+  updateTutorialUI(levelId, text) {
+    if (!this.tutorialBanner || !this.tutorialText) return;
+    if (levelId !== 1 || !text) {
+      this.tutorialBanner.classList.add('is-hidden');
+      return;
+    }
+    this.tutorialText.textContent = text;
+    this.tutorialBanner.classList.remove('is-hidden');
+  }
+
+  openLevelCompleteModal(level, score, seconds, itemCount, onNext, onReplay, onMenu) {
+    if (this.tutorialBanner) this.tutorialBanner.classList.add('is-hidden');
+    if (this.completeTitle) this.completeTitle.textContent = `${level.name.toUpperCase()} COMPLETE`;
+    if (this.completeScore) this.completeScore.textContent = String(score).padStart(4, '0');
+    if (this.completeTime) {
+      const total = Math.floor(seconds);
+      const mins = String(Math.floor(total / 60)).padStart(2, '0');
+      const secs = String(total % 60).padStart(2, '0');
+      this.completeTime.textContent = `${mins}:${secs}`;
+    }
+    if (this.completeItems) this.completeItems.textContent = String(itemCount);
+    if (this.nextLevelBtn) this.nextLevelBtn.onclick = () => onNext();
+    if (this.replayLevelBtn) this.replayLevelBtn.onclick = () => onReplay();
+    if (this.completeMenuBtn) this.completeMenuBtn.onclick = () => onMenu();
+    if (this.levelCompleteModal) this.levelCompleteModal.classList.remove('is-hidden');
+  }
+
+  closeLevelCompleteModal() {
+    if (this.levelCompleteModal) this.levelCompleteModal.classList.add('is-hidden');
   }
 
   updatePowerUI(percent) {
