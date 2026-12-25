@@ -1,17 +1,16 @@
 'use strict';
 
 /**
- * Locked Ward - Phase 04: Animated Loading Screen & Level Selection
- * Handles initial boot & sector loading sequences, 5 hospital sectors with
- * locked/unlocked states, persistent settings, and atmospheric canvas rendering.
+ * Locked Ward - Phase 05: Core Engine Integration & Playable Ward Scene
+ * Uses LockedWardEngine (engine.js) for game loop, input, scaling,
+ * AABB/Circle collisions, and scene management.
  */
 
-const GAME_CONFIG = {
-  LOGICAL_WIDTH: 1280,
-  LOGICAL_HEIGHT: 720,
-  MAX_DELTA_TIME: 0.1,
-  PARTICLE_COUNT: 48,
+const { Collision, Scene, GameEngine } = window.LockedWardEngine;
+
+const APP_CONFIG = {
   STORAGE_KEY: 'lockedWardSettings_v1',
+  PARTICLE_COUNT: 48,
 };
 
 const LEVELS = {
@@ -21,6 +20,15 @@ const LEVELS = {
     unlocked: true,
     tint: 'rgba(110, 231, 216, ',
     doorAlert: 'rgba(220, 38, 38, ',
+    spawn: { x: 160, y: 360 },
+    exitZone: { x: 1170, y: 300, w: 62, h: 120 },
+    obstacles: [
+      { x: 340, y: 170, w: 180, h: 48, label: 'RECEPTION' },
+      { x: 340, y: 490, w: 180, h: 48, label: 'WAITING BENCH' },
+      { x: 670, y: 270, w: 72, h: 180, label: 'TRIAGE PILLAR' },
+      { x: 920, y: 150, w: 120, h: 52, label: 'ARCHIVE DESK' },
+      { x: 920, y: 520, w: 120, h: 52, label: 'GURNEY' },
+    ],
   },
   2: {
     code: 'SECTOR 02',
@@ -28,6 +36,16 @@ const LEVELS = {
     unlocked: true,
     tint: 'rgba(56, 189, 248, ',
     doorAlert: 'rgba(239, 68, 68, ',
+    spawn: { x: 150, y: 600 },
+    exitZone: { x: 1160, y: 90, w: 72, h: 96 },
+    obstacles: [
+      { x: 260, y: 140, w: 110, h: 64, label: 'ICU BED 01' },
+      { x: 260, y: 320, w: 110, h: 64, label: 'ICU BED 02' },
+      { x: 540, y: 210, w: 48, h: 300, label: 'PARTITION' },
+      { x: 760, y: 150, w: 120, h: 64, label: 'MONITOR RACK' },
+      { x: 760, y: 460, w: 120, h: 64, label: 'ICU BED 03' },
+      { x: 980, y: 310, w: 96, h: 96, label: 'NURSES STATION' },
+    ],
   },
   3: {
     code: 'SECTOR 03',
@@ -35,6 +53,16 @@ const LEVELS = {
     unlocked: true,
     tint: 'rgba(94, 234, 212, ',
     doorAlert: 'rgba(239, 68, 68, ',
+    spawn: { x: 130, y: 360 },
+    exitZone: { x: 1170, y: 300, w: 62, h: 120 },
+    obstacles: [
+      { x: 300, y: 50, w: 44, h: 240, label: 'CELL WALL' },
+      { x: 300, y: 430, w: 44, h: 240, label: 'CELL WALL' },
+      { x: 560, y: 220, w: 44, h: 280, label: 'BARRICADE' },
+      { x: 820, y: 50, w: 44, h: 230, label: 'CELL WALL' },
+      { x: 820, y: 440, w: 44, h: 230, label: 'CELL WALL' },
+      { x: 1000, y: 310, w: 64, h: 100, label: 'LOCKED CART' },
+    ],
   },
   4: {
     code: 'SECTOR 04',
@@ -42,6 +70,9 @@ const LEVELS = {
     unlocked: false,
     tint: 'rgba(248, 113, 113, ',
     doorAlert: 'rgba(220, 38, 38, ',
+    spawn: { x: 150, y: 360 },
+    exitZone: { x: 1170, y: 300, w: 62, h: 120 },
+    obstacles: [],
   },
   5: {
     code: 'SECTOR 05',
@@ -49,6 +80,9 @@ const LEVELS = {
     unlocked: false,
     tint: 'rgba(148, 163, 184, ',
     doorAlert: 'rgba(185, 28, 28, ',
+    spawn: { x: 150, y: 360 },
+    exitZone: { x: 1170, y: 300, w: 62, h: 120 },
+    obstacles: [],
   },
 };
 
@@ -66,40 +100,440 @@ const DEFAULT_SETTINGS = {
   flashlightPower: 1,
 };
 
-class LockedWardGame {
-  /**
-   * @param {HTMLCanvasElement} canvas
-   */
-  constructor(canvas) {
-    this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
+function createDustParticles(count, width, height) {
+  const list = [];
+  for (let i = 0; i < count; i += 1) {
+    list.push({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      radius: 0.8 + Math.random() * 1.9,
+      vx: (Math.random() - 0.5) * 14,
+      vy: -4 - Math.random() * 10,
+      alpha: 0.15 + Math.random() * 0.45,
+    });
+  }
+  return list;
+}
 
-    if (!this.ctx) {
-      throw new Error('2D rendering context is not supported in this browser.');
+/**
+ * Atmospheric corridor backdrop rendered behind the Loading & Main Menu screens.
+ */
+class MenuBackdropScene extends Scene {
+  constructor(app) {
+    super();
+    this.app = app;
+    this.particles = createDustParticles(APP_CONFIG.PARTICLE_COUNT, 1280, 720);
+  }
+
+  update(dt, engine) {
+    for (const p of this.particles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.y < -10) {
+        p.y = engine.height + 10;
+        p.x = Math.random() * engine.width;
+      }
+      if (p.x < -10) p.x = engine.width + 10;
+      if (p.x > engine.width + 10) p.x = -10;
+    }
+  }
+
+  render(ctx, engine) {
+    const w = engine.width;
+    const h = engine.height;
+    const t = engine.elapsedTime;
+    const level = LEVELS[this.app.selectedLevel];
+
+    ctx.fillStyle = '#05080a';
+    ctx.fillRect(0, 0, w, h);
+
+    this.renderCorridorPerspective(ctx, w, h);
+
+    const flickerNoise =
+      this.app.settings.flicker && Math.sin(t * 19) * Math.sin(t * 7.3) > 0.72
+        ? 0.35
+        : 1;
+    const overhead = ctx.createRadialGradient(w * 0.5, h * 0.16, 10, w * 0.5, h * 0.35, 520);
+    overhead.addColorStop(0, `${level.tint}${(0.12 * flickerNoise).toFixed(3)})`);
+    overhead.addColorStop(0.45, `rgba(38, 66, 70, ${(0.07 * flickerNoise).toFixed(3)})`);
+    overhead.addColorStop(1, 'rgba(5, 8, 10, 0)');
+    ctx.fillStyle = overhead;
+    ctx.fillRect(0, 0, w, h);
+
+    const swayX = engine.input.pointer.active
+      ? engine.input.pointer.x
+      : w * 0.5 + Math.sin(t * 0.55) * 140;
+    const swayY = engine.input.pointer.active
+      ? engine.input.pointer.y
+      : h * 0.52 + Math.cos(t * 0.4) * 55;
+
+    const beam = ctx.createRadialGradient(swayX, swayY, 12, swayX, swayY, 260);
+    beam.addColorStop(0, 'rgba(218, 240, 236, 0.18)');
+    beam.addColorStop(0.35, 'rgba(94, 234, 212, 0.08)');
+    beam.addColorStop(1, 'rgba(5, 8, 10, 0)');
+    ctx.fillStyle = beam;
+    ctx.fillRect(0, 0, w, h);
+
+    for (const p of this.particles) {
+      const dist = Math.hypot(p.x - swayX, p.y - swayY);
+      const lightBoost = Math.max(0, 1 - dist / 300) * 0.55;
+      ctx.fillStyle = `rgba(205, 232, 228, ${Math.min(0.85, p.alpha * 0.35 + lightBoost).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    this.state = 'LOADING'; // 'LOADING' | 'TITLE' | 'ACTIVE'
+    const pulse = 0.35 + 0.35 * Math.sin(t * 2.4);
+    const doorLight = ctx.createRadialGradient(w * 0.5, h * 0.39, 2, w * 0.5, h * 0.39, 95);
+    doorLight.addColorStop(0, `${level.doorAlert}${pulse.toFixed(3)})`);
+    doorLight.addColorStop(1, 'rgba(220, 38, 38, 0)');
+    ctx.fillStyle = doorLight;
+    ctx.fillRect(w * 0.5 - 100, h * 0.39 - 100, 200, 200);
+  }
+
+  renderCorridorPerspective(ctx, w, h) {
+    const vanishX = w * 0.5;
+    const vanishY = h * 0.44;
+    const doorW = 112;
+    const doorH = 190;
+    const doorX = vanishX - doorW / 2;
+    const doorY = vanishY - doorH / 2 + 12;
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(130, 165, 165, 0.08)';
+    ctx.lineWidth = 1.2;
+
+    const corners = [
+      [0, 0, doorX, doorY],
+      [w, 0, doorX + doorW, doorY],
+      [0, h, doorX, doorY + doorH],
+      [w, h, doorX + doorW, doorY + doorH],
+    ];
+    ctx.beginPath();
+    for (const [x1, y1, x2, y2] of corners) {
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+    }
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(110, 150, 150, 0.06)';
+    ctx.beginPath();
+    for (let i = 1; i <= 7; i += 1) {
+      const t = (i / 7) ** 1.65;
+      const y = doorY + doorH + (h - (doorY + doorH)) * t;
+      const leftX = doorX * (1 - t);
+      const rightX = doorX + doorW + (w - (doorX + doorW)) * t;
+      ctx.moveTo(leftX, y);
+      ctx.lineTo(rightX, y);
+    }
+    ctx.stroke();
+
+    ctx.fillStyle = '#070b0d';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+    ctx.fillRect(doorX, doorY, doorW, doorH);
+    ctx.strokeRect(doorX, doorY, doorW, doorH);
+
+    ctx.beginPath();
+    ctx.moveTo(vanishX, doorY);
+    ctx.lineTo(vanishX, doorY + doorH);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(14, 24, 28, 0.9)';
+    ctx.fillRect(doorX + 16, doorY + 26, 26, 44);
+    ctx.fillRect(vanishX + 14, doorY + 26, 26, 44);
+    ctx.restore();
+  }
+}
+
+/**
+ * Playable top-down Hospital Sector scene with wall/obstacle collisions,
+ * keyboard movement, flashlight aiming, and debug telemetry.
+ */
+class WardGameplayScene extends Scene {
+  constructor(app) {
+    super();
+    this.app = app;
+    this.levelId = 1;
+    this.level = LEVELS[1];
+    this.walls = [];
+    this.particles = createDustParticles(36, 1280, 720);
+
+    this.player = {
+      x: 160,
+      y: 360,
+      radius: 16,
+      speed: 230,
+      angle: 0,
+    };
+
+    this.flashlightOn = true;
+    this.showDebug = false;
+    this.collisionHits = 0;
+    this.bannerTimer = 0;
+    this.inExitZone = false;
+  }
+
+  enter(data = {}) {
+    this.levelId = data.levelId || this.app.selectedLevel || 1;
+    this.level = LEVELS[this.levelId] || LEVELS[1];
+
+    this.player.x = this.level.spawn.x;
+    this.player.y = this.level.spawn.y;
+    this.player.angle = 0;
+    this.flashlightOn = true;
+    this.bannerTimer = 3.0;
+    this.collisionHits = 0;
+    this.inExitZone = false;
+
+    // Outer perimeter walls (48px thick) + sector obstacles
+    const w = 1280;
+    const h = 720;
+    const t = 48;
+    this.walls = [
+      { x: 0, y: 0, w, h: t, label: 'NORTH WALL' },
+      { x: 0, y: h - t, w, h: t, label: 'SOUTH WALL' },
+      { x: 0, y: 0, w: t, h, label: 'WEST WALL' },
+      { x: w - t, y: 0, w: t, h, label: 'EAST WALL' },
+      ...this.level.obstacles,
+    ];
+
+    this.app.updateHudStatus(this.flashlightOn);
+  }
+
+  update(dt, engine) {
+    if (this.bannerTimer > 0) {
+      this.bannerTimer = Math.max(0, this.bannerTimer - dt);
+    }
+
+    if (engine.input.justPressed('escape')) {
+      this.app.returnToMenu();
+      return;
+    }
+
+    if (engine.input.justPressed('f')) {
+      this.flashlightOn = !this.flashlightOn;
+      this.app.updateHudStatus(this.flashlightOn);
+    }
+
+    if (engine.input.justPressed('g')) {
+      this.showDebug = !this.showDebug;
+    }
+
+    // Normalized keyboard movement + sliding collision resolution
+    const move = engine.input.getMoveVector();
+    const dx = move.x * this.player.speed * dt;
+    const dy = move.y * this.player.speed * dt;
+    this.collisionHits = Collision.moveCircleWithCollisions(
+      this.player,
+      dx,
+      dy,
+      this.walls
+    );
+
+    // Aim toward pointer if active, otherwise toward movement direction
+    if (engine.input.pointer.active) {
+      this.player.angle = Math.atan2(
+        engine.input.pointer.y - this.player.y,
+        engine.input.pointer.x - this.player.x
+      );
+    } else if (move.x !== 0 || move.y !== 0) {
+      this.player.angle = Math.atan2(move.y, move.x);
+    }
+
+    this.inExitZone = Collision.circleIntersectsRect(
+      this.player,
+      this.level.exitZone
+    );
+
+    for (const p of this.particles) {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.y < 0) p.y = engine.height;
+      if (p.x < 0) p.x = engine.width;
+      if (p.x > engine.width) p.x = 0;
+    }
+  }
+
+  render(ctx, engine) {
+    const w = engine.width;
+    const h = engine.height;
+    const t = engine.elapsedTime;
+
+    // 1. Tiled hospital floor
+    ctx.fillStyle = '#070b0e';
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.strokeStyle = 'rgba(120, 160, 160, 0.06)';
+    ctx.lineWidth = 1;
+    const tile = 48;
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += tile) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+    }
+    for (let y = 0; y <= h; y += tile) {
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+    }
+    ctx.stroke();
+
+    // 2. Exit / Airlock Zone
+    const ez = this.level.exitZone;
+    const exitPulse = 0.25 + 0.2 * Math.sin(t * 3);
+    ctx.fillStyle = this.inExitZone
+      ? 'rgba(94, 234, 212, 0.28)'
+      : `rgba(220, 38, 38, ${exitPulse.toFixed(3)})`;
+    ctx.fillRect(ez.x, ez.y, ez.w, ez.h);
+    ctx.strokeStyle = this.inExitZone ? '#5eead4' : '#ef4444';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(ez.x, ez.y, ez.w, ez.h);
+
+    ctx.save();
+    ctx.fillStyle = this.inExitZone ? '#99f6e4' : '#fca5a5';
+    ctx.font = '600 11px "Share Tech Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('EXIT', ez.x + ez.w / 2, ez.y + ez.h / 2 + 4);
+    ctx.restore();
+
+    // 3. Solid walls & hospital obstacles
+    for (const wall of this.walls) {
+      ctx.fillStyle = '#0e161b';
+      ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
+    }
+
+    // 4. Player character
+    ctx.save();
+    ctx.translate(this.player.x, this.player.y);
+    ctx.rotate(this.player.angle);
+
+    // Body
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#5eead4';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, this.player.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Flashlight / facing indicator
+    ctx.fillStyle = this.flashlightOn ? '#99f6e4' : '#475569';
+    ctx.fillRect(this.player.radius - 4, -4, 10, 8);
+    ctx.restore();
+
+    // 5. Darkness & directional flashlight cone
+    if (this.flashlightOn) {
+      const power = this.app.settings.flashlightPower;
+      const reach = 340 * (0.85 + power * 0.2);
+      const spread = 0.44;
+      const flicker =
+        this.app.settings.flicker && Math.sin(t * 23) * Math.sin(t * 9.1) > 0.84
+          ? 0.65
+          : 1;
+
+      const grad = ctx.createRadialGradient(
+        this.player.x,
+        this.player.y,
+        14,
+        this.player.x,
+        this.player.y,
+        reach
+      );
+      grad.addColorStop(0, `rgba(220, 245, 240, ${(0.28 * power * flicker).toFixed(3)})`);
+      grad.addColorStop(0.5, `${this.level.tint}${(0.12 * power * flicker).toFixed(3)})`);
+      grad.addColorStop(1, 'rgba(5, 8, 10, 0)');
+
+      ctx.save();
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(this.player.x, this.player.y);
+      ctx.arc(
+        this.player.x,
+        this.player.y,
+        reach,
+        this.player.angle - spread,
+        this.player.angle + spread
+      );
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 6. Drifting dust
+    for (const p of this.particles) {
+      ctx.fillStyle = `rgba(205, 232, 228, ${(p.alpha * 0.45).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 7. Sector Entry Banner
+    if (this.bannerTimer > 0) {
+      const alpha = Math.min(1, this.bannerTimer / 0.8);
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = `rgba(94, 234, 212, ${(0.85 * alpha).toFixed(3)})`;
+      ctx.font = '500 14px "Share Tech Mono", monospace';
+      ctx.fillText(`ENTERING ${this.level.code}`, w / 2, 82);
+
+      ctx.fillStyle = `rgba(237, 242, 239, ${(0.95 * alpha).toFixed(3)})`;
+      ctx.font = '700 30px "Cinzel", Georgia, serif';
+      ctx.fillText(this.level.name.toUpperCase(), w / 2, 118);
+      ctx.restore();
+    }
+
+    // 8. Exit Zone prompt
+    if (this.inExitZone) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#99f6e4';
+      ctx.font = '600 14px "Share Tech Mono", monospace';
+      ctx.fillText('AIRLOCK REACHED — PRESS ESC FOR SECTOR MENU', w / 2, h - 68);
+      ctx.restore();
+    }
+
+    // 9. Engine Controls & Debug Telemetry (toggle with G)
+    ctx.save();
+    ctx.font = '400 12px "Share Tech Mono", monospace';
+    ctx.fillStyle = 'rgba(216, 222, 233, 0.55)';
+    ctx.fillText('WASD/ARROWS: MOVE | MOUSE: AIM | F: FLASHLIGHT | G: DEBUG', 64, h - 64);
+
+    if (this.showDebug) {
+      ctx.fillStyle = 'rgba(94, 234, 212, 0.9)';
+      ctx.fillText(
+        `FPS: ${Math.round(engine.fps)} | POS: (${Math.round(this.player.x)}, ${Math.round(this.player.y)}) | COLLISIONS: ${this.collisionHits}`,
+        64,
+        74
+      );
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.7)';
+      ctx.lineWidth = 1;
+      for (const wall of this.walls) {
+        ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
+      }
+    }
+    ctx.restore();
+  }
+}
+
+/**
+ * Application controller tying UI overlays, loading sequence, settings,
+ * and LockedWardEngine together.
+ */
+class LockedWardApp {
+  constructor(canvas) {
+    this.engine = new GameEngine(canvas, {
+      width: 1280,
+      height: 720,
+      maxDelta: 0.05,
+    });
+
+    this.state = 'LOADING';
     this.activeScreen = 'main';
     this.selectedLevel = 1;
     this.settings = this.loadSettings();
-
-    this.lastTimestamp = 0;
-    this.elapsedTime = 0;
-    this.bannerTimer = 0;
-    this.rafId = null;
     this.loadingTimerId = null;
-
-    this.flashlightOn = true;
-    this.keys = new Set();
-    this.cameraOffset = { x: 0, y: 0 };
-
-    this.pointer = {
-      x: GAME_CONFIG.LOGICAL_WIDTH * 0.5,
-      y: GAME_CONFIG.LOGICAL_HEIGHT * 0.5,
-      active: false,
-    };
-
-    this.particles = this.createDustParticles(GAME_CONFIG.PARTICLE_COUNT);
 
     // DOM Elements
     this.loadingScreen = document.getElementById('loading-screen');
@@ -115,61 +549,47 @@ class LockedWardGame {
     this.hudMenuBtn = document.getElementById('btn-hud-menu');
     this.selectedLevelPill = document.getElementById('selected-level-pill');
     this.levelFeedback = document.getElementById('level-feedback');
-
     this.ambientScanlines = document.getElementById('ambient-scanlines');
     this.ambientGrain = document.getElementById('ambient-grain');
-
-    this.handleResize = this.handleResize.bind(this);
-    this.handlePointerMove = this.handlePointerMove.bind(this);
-    this.handleKeyDown = this.handleKeyDown.bind(this);
-    this.handleKeyUp = this.handleKeyUp.bind(this);
-    this.loop = this.loop.bind(this);
   }
 
   init() {
-    this.handleResize();
-    window.addEventListener('resize', this.handleResize);
-    this.canvas.addEventListener('pointermove', this.handlePointerMove);
-    this.canvas.addEventListener('pointerdown', this.handlePointerMove);
-    window.addEventListener('keydown', this.handleKeyDown);
-    window.addEventListener('keyup', this.handleKeyUp);
+    this.engine.scenes.register('menuBackdrop', new MenuBackdropScene(this));
+    this.engine.scenes.register('ward', new WardGameplayScene(this));
+    this.engine.scenes.switchTo('menuBackdrop');
+    this.engine.start();
 
     this.bindMenuEvents();
     this.applySettings();
     this.updateLevelSelectionUI();
 
-    this.lastTimestamp = performance.now();
-    this.rafId = requestAnimationFrame(this.loop);
+    setInterval(() => this.updateClock(), 1000);
 
-    // Run initial boot loading sequence
-    this.runLoadingSequence('INITIALIZING OBSERVATION FEED', 1300, () => {
-      this.setState('TITLE');
+    this.runLoadingSequence('INITIALIZING OBSERVATION FEED', 1200, () => {
+      this.returnToMenu();
     });
   }
 
-  /**
-   * Animate the loading screen progress bar & clinical status messages.
-   * @param {string} title
-   * @param {number} durationMs
-   * @param {Function} onComplete
-   */
+  updateClock() {
+    if (!this.hudClock) return;
+    const totalSeconds = Math.floor(this.engine.elapsedTime) + 3 * 3600 + 14 * 60 + 9;
+    const hrs = String(Math.floor(totalSeconds / 3600) % 24).padStart(2, '0');
+    const mins = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
+    const secs = String(totalSeconds % 60).padStart(2, '0');
+    this.hudClock.textContent = `${hrs}:${mins}:${secs}`;
+  }
+
   runLoadingSequence(title, durationMs, onComplete) {
     if (this.loadingTimerId) {
       clearInterval(this.loadingTimerId);
     }
 
     this.state = 'LOADING';
-    this.updateHudStatus();
+    this.updateHudStatus(true);
 
-    if (this.titleOverlay) {
-      this.titleOverlay.classList.add('is-hidden');
-    }
-    if (this.loadingScreen) {
-      this.loadingScreen.classList.remove('is-hidden');
-    }
-    if (this.loadingTitle) {
-      this.loadingTitle.textContent = title;
-    }
+    if (this.titleOverlay) this.titleOverlay.classList.add('is-hidden');
+    if (this.loadingScreen) this.loadingScreen.classList.remove('is-hidden');
+    if (this.loadingTitle) this.loadingTitle.textContent = title;
 
     const startTime = performance.now();
     this.loadingTimerId = setInterval(() => {
@@ -177,29 +597,18 @@ class LockedWardGame {
       const progress = Math.min(1, elapsed / durationMs);
       const pct = Math.round(progress * 100);
 
-      if (this.loadingBarFill) {
-        this.loadingBarFill.style.width = `${pct}%`;
-      }
-      if (this.loadingBarWrap) {
-        this.loadingBarWrap.setAttribute('aria-valuenow', String(pct));
-      }
-      if (this.loadingPercent) {
-        this.loadingPercent.textContent = `${pct}%`;
-      }
+      if (this.loadingBarFill) this.loadingBarFill.style.width = `${pct}%`;
+      if (this.loadingBarWrap) this.loadingBarWrap.setAttribute('aria-valuenow', String(pct));
+      if (this.loadingPercent) this.loadingPercent.textContent = `${pct}%`;
       if (this.loadingMessage) {
-        const msgIndex = Math.min(
-          BOOT_MESSAGES.length - 1,
-          Math.floor(progress * BOOT_MESSAGES.length)
-        );
-        this.loadingMessage.textContent = BOOT_MESSAGES[msgIndex];
+        const idx = Math.min(BOOT_MESSAGES.length - 1, Math.floor(progress * BOOT_MESSAGES.length));
+        this.loadingMessage.textContent = BOOT_MESSAGES[idx];
       }
 
       if (progress >= 1) {
         clearInterval(this.loadingTimerId);
         this.loadingTimerId = null;
-        if (this.loadingScreen) {
-          this.loadingScreen.classList.add('is-hidden');
-        }
+        if (this.loadingScreen) this.loadingScreen.classList.add('is-hidden');
         onComplete();
       }
     }, 30);
@@ -210,15 +619,9 @@ class LockedWardGame {
     const launchLevelBtn = document.getElementById('btn-launch-level');
     const resetSettingsBtn = document.getElementById('btn-reset-settings');
 
-    if (playBtn) {
-      playBtn.addEventListener('click', () => this.startGame());
-    }
-    if (launchLevelBtn) {
-      launchLevelBtn.addEventListener('click', () => this.startGame());
-    }
-    if (this.hudMenuBtn) {
-      this.hudMenuBtn.addEventListener('click', () => this.setState('TITLE'));
-    }
+    if (playBtn) playBtn.addEventListener('click', () => this.startGame());
+    if (launchLevelBtn) launchLevelBtn.addEventListener('click', () => this.startGame());
+    if (this.hudMenuBtn) this.hudMenuBtn.addEventListener('click', () => this.returnToMenu());
 
     document.querySelectorAll('[data-target]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -234,7 +637,6 @@ class LockedWardGame {
       });
     });
 
-    // Level selection cards (unlocked vs locked handling)
     document.querySelectorAll('.level-card').forEach((card) => {
       card.addEventListener('click', () => {
         const lvl = Number(card.getAttribute('data-level'));
@@ -243,7 +645,7 @@ class LockedWardGame {
 
         if (!level.unlocked) {
           card.classList.remove('is-shake');
-          void card.offsetWidth; // trigger CSS animation reflow
+          void card.offsetWidth;
           card.classList.add('is-shake');
           if (this.levelFeedback) {
             this.levelFeedback.textContent = `ACCESS DENIED: ${level.code} IS LOCKED`;
@@ -308,6 +710,12 @@ class LockedWardGame {
         this.saveAndApplySettings();
       });
     }
+
+    window.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && this.state === 'TITLE' && this.activeScreen !== 'main') {
+        this.showScreen('main');
+      }
+    });
   }
 
   showScreen(screenName) {
@@ -323,24 +731,21 @@ class LockedWardGame {
     const level = LEVELS[this.selectedLevel];
     if (!level || !level.unlocked) return;
 
-    this.runLoadingSequence(`ENTERING ${level.code}: ${level.name.toUpperCase()}`, 1100, () => {
-      this.bannerTimer = 3.2;
-      this.setState('ACTIVE');
+    this.runLoadingSequence(`ENTERING ${level.code}: ${level.name.toUpperCase()}`, 1000, () => {
+      this.state = 'ACTIVE';
+      if (this.titleOverlay) this.titleOverlay.classList.add('is-hidden');
+      if (this.hudMenuBtn) this.hudMenuBtn.classList.remove('is-hidden');
+      this.engine.scenes.switchTo('ward', { levelId: this.selectedLevel });
     });
   }
 
-  setState(nextState) {
-    this.state = nextState;
-    if (this.titleOverlay) {
-      this.titleOverlay.classList.toggle('is-hidden', nextState !== 'TITLE');
-    }
-    if (this.hudMenuBtn) {
-      this.hudMenuBtn.classList.toggle('is-hidden', nextState !== 'ACTIVE');
-    }
-    if (nextState === 'TITLE') {
-      this.showScreen('main');
-    }
-    this.updateHudStatus();
+  returnToMenu() {
+    this.state = 'TITLE';
+    if (this.titleOverlay) this.titleOverlay.classList.remove('is-hidden');
+    if (this.hudMenuBtn) this.hudMenuBtn.classList.add('is-hidden');
+    this.showScreen('main');
+    this.engine.scenes.switchTo('menuBackdrop');
+    this.updateHudStatus(true);
   }
 
   updateLevelSelectionUI() {
@@ -357,13 +762,13 @@ class LockedWardGame {
     }
   }
 
-  updateHudStatus() {
+  updateHudStatus(flashlightOn = true) {
     if (!this.hudStatus) return;
     const level = LEVELS[this.selectedLevel];
     if (this.state === 'LOADING') {
       this.hudStatus.textContent = 'STATE: LOADING FEED...';
     } else if (this.state === 'ACTIVE') {
-      this.hudStatus.textContent = `STATE: ${level.code} // FLASHLIGHT ${this.flashlightOn ? 'ON' : 'OFF'}`;
+      this.hudStatus.textContent = `STATE: ${level.code} // FLASHLIGHT ${flashlightOn ? 'ON' : 'OFF'}`;
     } else {
       this.hudStatus.textContent = `STATE: MAIN MENU // ${level.code}`;
     }
@@ -371,7 +776,7 @@ class LockedWardGame {
 
   loadSettings() {
     try {
-      const raw = localStorage.getItem(GAME_CONFIG.STORAGE_KEY);
+      const raw = localStorage.getItem(APP_CONFIG.STORAGE_KEY);
       if (!raw) return { ...DEFAULT_SETTINGS };
       return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
     } catch {
@@ -381,7 +786,7 @@ class LockedWardGame {
 
   saveAndApplySettings() {
     try {
-      localStorage.setItem(GAME_CONFIG.STORAGE_KEY, JSON.stringify(this.settings));
+      localStorage.setItem(APP_CONFIG.STORAGE_KEY, JSON.stringify(this.settings));
     } catch {
       // Ignore storage errors
     }
@@ -397,249 +802,6 @@ class LockedWardGame {
     }
     document.body.classList.toggle('no-flicker', !this.settings.flicker);
   }
-
-  createDustParticles(count) {
-    const list = [];
-    for (let i = 0; i < count; i += 1) {
-      list.push({
-        x: Math.random() * GAME_CONFIG.LOGICAL_WIDTH,
-        y: Math.random() * GAME_CONFIG.LOGICAL_HEIGHT,
-        radius: 0.8 + Math.random() * 1.9,
-        vx: (Math.random() - 0.5) * 14,
-        vy: -4 - Math.random() * 10,
-        alpha: 0.15 + Math.random() * 0.45,
-      });
-    }
-    return list;
-  }
-
-  handleResize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = GAME_CONFIG.LOGICAL_WIDTH * dpr;
-    this.canvas.height = GAME_CONFIG.LOGICAL_HEIGHT * dpr;
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-
-  handlePointerMove(event) {
-    const rect = this.canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-
-    this.pointer.x = ((event.clientX - rect.left) / rect.width) * GAME_CONFIG.LOGICAL_WIDTH;
-    this.pointer.y = ((event.clientY - rect.top) / rect.height) * GAME_CONFIG.LOGICAL_HEIGHT;
-    this.pointer.active = true;
-  }
-
-  handleKeyDown(event) {
-    this.keys.add(event.key.toLowerCase());
-
-    if (event.key === 'Escape') {
-      if (this.state === 'ACTIVE') {
-        this.setState('TITLE');
-      } else if (this.state === 'TITLE' && this.activeScreen !== 'main') {
-        this.showScreen('main');
-      }
-      return;
-    }
-
-    if (this.state === 'ACTIVE' && event.key.toLowerCase() === 'f') {
-      this.flashlightOn = !this.flashlightOn;
-      this.updateHudStatus();
-    }
-  }
-
-  handleKeyUp(event) {
-    this.keys.delete(event.key.toLowerCase());
-  }
-
-  loop(timestamp) {
-    const rawDt = (timestamp - this.lastTimestamp) / 1000;
-    const dt = Math.min(Math.max(rawDt, 0), GAME_CONFIG.MAX_DELTA_TIME);
-    this.lastTimestamp = timestamp;
-
-    this.update(dt);
-    this.render();
-
-    this.rafId = requestAnimationFrame(this.loop);
-  }
-
-  update(dt) {
-    this.elapsedTime += dt;
-    if (this.bannerTimer > 0) {
-      this.bannerTimer = Math.max(0, this.bannerTimer - dt);
-    }
-
-    let targetX = 0;
-    let targetY = 0;
-    if (this.state === 'ACTIVE') {
-      if (this.keys.has('a') || this.keys.has('arrowleft')) targetX += 26;
-      if (this.keys.has('d') || this.keys.has('arrowright')) targetX -= 26;
-      if (this.keys.has('w') || this.keys.has('arrowup')) targetY += 14;
-      if (this.keys.has('s') || this.keys.has('arrowdown')) targetY -= 14;
-    }
-    this.cameraOffset.x += (targetX - this.cameraOffset.x) * Math.min(1, dt * 6);
-    this.cameraOffset.y += (targetY - this.cameraOffset.y) * Math.min(1, dt * 6);
-
-    if (!this.pointer.active) {
-      this.pointer.x =
-        GAME_CONFIG.LOGICAL_WIDTH * 0.5 + Math.sin(this.elapsedTime * 0.55) * 140;
-      this.pointer.y =
-        GAME_CONFIG.LOGICAL_HEIGHT * 0.52 + Math.cos(this.elapsedTime * 0.4) * 55;
-    }
-
-    for (const p of this.particles) {
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-
-      if (p.y < -10) {
-        p.y = GAME_CONFIG.LOGICAL_HEIGHT + 10;
-        p.x = Math.random() * GAME_CONFIG.LOGICAL_WIDTH;
-      }
-      if (p.x < -10) p.x = GAME_CONFIG.LOGICAL_WIDTH + 10;
-      if (p.x > GAME_CONFIG.LOGICAL_WIDTH + 10) p.x = -10;
-    }
-
-    if (this.hudClock) {
-      const totalSeconds = Math.floor(this.elapsedTime) + 3 * 3600 + 14 * 60 + 9;
-      const hrs = String(Math.floor(totalSeconds / 3600) % 24).padStart(2, '0');
-      const mins = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
-      const secs = String(totalSeconds % 60).padStart(2, '0');
-      this.hudClock.textContent = `${hrs}:${mins}:${secs}`;
-    }
-  }
-
-  render() {
-    const ctx = this.ctx;
-    const w = GAME_CONFIG.LOGICAL_WIDTH;
-    const h = GAME_CONFIG.LOGICAL_HEIGHT;
-    const level = LEVELS[this.selectedLevel];
-
-    ctx.fillStyle = '#05080a';
-    ctx.fillRect(0, 0, w, h);
-
-    this.renderCorridorPerspective(ctx, w, h);
-
-    const flickerNoise =
-      this.settings.flicker &&
-      Math.sin(this.elapsedTime * 19) * Math.sin(this.elapsedTime * 7.3) > 0.72
-        ? 0.35
-        : 1;
-    const overhead = ctx.createRadialGradient(
-      w * 0.5 + this.cameraOffset.x * 0.4,
-      h * 0.16 + this.cameraOffset.y * 0.4,
-      10,
-      w * 0.5 + this.cameraOffset.x * 0.4,
-      h * 0.35 + this.cameraOffset.y * 0.4,
-      520
-    );
-    overhead.addColorStop(0, `${level.tint}${(0.12 * flickerNoise).toFixed(3)})`);
-    overhead.addColorStop(0.45, `rgba(38, 66, 70, ${(0.07 * flickerNoise).toFixed(3)})`);
-    overhead.addColorStop(1, 'rgba(5, 8, 10, 0)');
-    ctx.fillStyle = overhead;
-    ctx.fillRect(0, 0, w, h);
-
-    if (this.flashlightOn) {
-      const power = this.settings.flashlightPower;
-      const radius = 260 * (0.85 + power * 0.2);
-      const beam = ctx.createRadialGradient(
-        this.pointer.x,
-        this.pointer.y,
-        12,
-        this.pointer.x,
-        this.pointer.y,
-        radius
-      );
-      beam.addColorStop(0, `rgba(218, 240, 236, ${Math.min(0.32, 0.20 * power).toFixed(3)})`);
-      beam.addColorStop(0.35, `rgba(94, 234, 212, ${Math.min(0.14, 0.08 * power).toFixed(3)})`);
-      beam.addColorStop(1, 'rgba(5, 8, 10, 0)');
-      ctx.fillStyle = beam;
-      ctx.fillRect(0, 0, w, h);
-    }
-
-    for (const p of this.particles) {
-      const dist = Math.hypot(p.x - this.pointer.x, p.y - this.pointer.y);
-      const lightBoost = this.flashlightOn ? Math.max(0, 1 - dist / 300) * 0.55 : 0;
-      ctx.fillStyle = `rgba(205, 232, 228, ${Math.min(0.85, p.alpha * 0.35 + lightBoost).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    const pulse = 0.35 + 0.35 * Math.sin(this.elapsedTime * 2.4);
-    const doorX = w * 0.5 + this.cameraOffset.x;
-    const doorY = h * 0.39 + this.cameraOffset.y;
-    const doorLight = ctx.createRadialGradient(doorX, doorY, 2, doorX, doorY, 95);
-    doorLight.addColorStop(0, `${level.doorAlert}${pulse.toFixed(3)})`);
-    doorLight.addColorStop(1, 'rgba(220, 38, 38, 0)');
-    ctx.fillStyle = doorLight;
-    ctx.fillRect(doorX - 100, doorY - 100, 200, 200);
-
-    if (this.state === 'ACTIVE' && this.bannerTimer > 0) {
-      const alpha = Math.min(1, this.bannerTimer / 0.8);
-      ctx.save();
-      ctx.textAlign = 'center';
-      ctx.fillStyle = `rgba(94, 234, 212, ${(0.85 * alpha).toFixed(3)})`;
-      ctx.font = '500 14px "Share Tech Mono", monospace';
-      ctx.fillText(`ENTERING ${level.code}`, w / 2, 74);
-
-      ctx.fillStyle = `rgba(237, 242, 239, ${(0.95 * alpha).toFixed(3)})`;
-      ctx.font = '700 32px "Cinzel", Georgia, serif';
-      ctx.fillText(level.name.toUpperCase(), w / 2, 112);
-      ctx.restore();
-    }
-  }
-
-  renderCorridorPerspective(ctx, w, h) {
-    const vanishX = w * 0.5 + this.cameraOffset.x;
-    const vanishY = h * 0.44 + this.cameraOffset.y;
-    const doorW = 112;
-    const doorH = 190;
-    const doorX = vanishX - doorW / 2;
-    const doorY = vanishY - doorH / 2 + 12;
-
-    ctx.save();
-    ctx.strokeStyle = 'rgba(130, 165, 165, 0.08)';
-    ctx.lineWidth = 1.2;
-
-    const corners = [
-      [0, 0, doorX, doorY],
-      [w, 0, doorX + doorW, doorY],
-      [0, h, doorX, doorY + doorH],
-      [w, h, doorX + doorW, doorY + doorH],
-    ];
-    ctx.beginPath();
-    for (const [x1, y1, x2, y2] of corners) {
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-    }
-    ctx.stroke();
-
-    ctx.strokeStyle = 'rgba(110, 150, 150, 0.06)';
-    ctx.beginPath();
-    for (let i = 1; i <= 7; i += 1) {
-      const t = (i / 7) ** 1.65;
-      const y = doorY + doorH + (h - (doorY + doorH)) * t;
-      const leftX = doorX * (1 - t);
-      const rightX = doorX + doorW + (w - (doorX + doorW)) * t;
-      ctx.moveTo(leftX, y);
-      ctx.lineTo(rightX, y);
-    }
-    ctx.stroke();
-
-    ctx.fillStyle = '#070b0d';
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
-    ctx.fillRect(doorX, doorY, doorW, doorH);
-    ctx.strokeRect(doorX, doorY, doorW, doorH);
-
-    ctx.beginPath();
-    ctx.moveTo(vanishX, doorY);
-    ctx.lineTo(vanishX, doorY + doorH);
-    ctx.stroke();
-
-    ctx.fillStyle = 'rgba(14, 24, 28, 0.9)';
-    ctx.fillRect(doorX + 16, doorY + 26, 26, 44);
-    ctx.fillRect(vanishX + 14, doorY + 26, 26, 44);
-    ctx.restore();
-  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -649,7 +811,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return;
   }
 
-  const game = new LockedWardGame(canvas);
-  game.init();
-  window.lockedWardGame = game;
+  const app = new LockedWardApp(canvas);
+  app.init();
+  window.lockedWardApp = app;
 });
