@@ -3,14 +3,82 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Locked Ward — An atmospheric 2D HTML5 Canvas game." />
-  <title>Locked Ward</title>
+  <meta name="description" content="Locked Ward — An atmospheric psychological horror experience set inside an abandoned isolation wing." />
+  <title>Locked Ward | Isolation Wing 04</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;800&family=Inter:wght@400;500;600&family=Share+Tech+Mono&display=swap"
+    rel="stylesheet"
+  />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <main id="game-wrapper" aria-label="Locked Ward Game Viewport">
-    <canvas id="gameCanvas"></canvas>
-  </main>
+  <!-- Atmospheric ambient layers -->
+  <div class="ambient-vignette" aria-hidden="true"></div>
+  <div class="ambient-grain" aria-hidden="true"></div>
+  <div class="ambient-scanlines" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <!-- Top clinical security header -->
+    <header class="ward-header">
+      <div class="ward-badge">
+        <span class="rec-dot" aria-hidden="true"></span>
+        <span class="mono-label">CAM-04 // ISOLATION WING</span>
+      </div>
+      <div class="ward-meta">
+        <span class="mono-label status-alert">CONTAINMENT: BREACHED</span>
+        <span id="hud-clock" class="mono-label">03:14:09</span>
+      </div>
+    </header>
+
+    <!-- Main 16:9 observation viewport -->
+    <main id="game-wrapper" aria-label="Locked Ward Observation Viewport">
+      <div class="viewport-frame">
+        <!-- Corner reticle accents -->
+        <span class="corner corner-tl" aria-hidden="true"></span>
+        <span class="corner corner-tr" aria-hidden="true"></span>
+        <span class="corner corner-bl" aria-hidden="true"></span>
+        <span class="corner corner-br" aria-hidden="true"></span>
+
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Glass & CRT inner shadow overlay -->
+        <div class="viewport-glass" aria-hidden="true"></div>
+
+        <!-- Cinematic Title Overlay -->
+        <section id="title-overlay" class="title-overlay" aria-label="Title Screen">
+          <div class="title-card">
+            <p class="eyebrow mono-label">ST. JUDE PSYCHIATRIC ANNEX &bull; EST. 1968</p>
+            <h1 class="game-title" data-text="LOCKED WARD">LOCKED WARD</h1>
+            <p class="game-tagline">
+              The fluorescent lights still hum in Wing 04. Something inside remembers your name.
+            </p>
+
+            <div class="title-actions">
+              <button id="enter-ward-btn" type="button" class="btn-primary">
+                <span class="btn-glow" aria-hidden="true"></span>
+                <span>ENTER THE WARD</span>
+              </button>
+            </div>
+
+            <div class="clinical-divider" aria-hidden="true"></div>
+
+            <p class="controls-hint mono-label">
+              CURSOR / TOUCH: FLASHLIGHT &nbsp;&bull;&nbsp; ESC: OBSERVATION MENU
+            </p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Bottom telemetry footer -->
+    <footer class="ward-footer">
+      <span id="hud-status" class="mono-label">STATE: STANDBY</span>
+      <span class="mono-label">PHASE 02 &bull; VISUAL IDENTITY</span>
+    </footer>
+  </div>
+
   <script src="script.js"></script>
 </body>
 </html>
