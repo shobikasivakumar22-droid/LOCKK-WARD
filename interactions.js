@@ -821,6 +821,7 @@ class InteractiveManager {
           kind: 'component',
           icon: '⚡',
         });
+        if (callbacks.audio) callbacks.audio.playPickup();
         this.showToast(`Collected ${item.label}! Bring it to the Breaker Panel.`);
         break;
       }
@@ -832,6 +833,7 @@ class InteractiveManager {
           kind: 'battery',
           icon: '🔋',
         });
+        if (callbacks.audio) callbacks.audio.playPickup();
         this.showToast('Collected Lithium Battery (Press R to recharge)');
         break;
       }
@@ -843,6 +845,7 @@ class InteractiveManager {
           kind: 'key',
           icon: '🔑',
         });
+        if (callbacks.audio) callbacks.audio.playPickup();
         this.showToast(`Collected ${item.label}`);
         break;
       }
@@ -854,6 +857,7 @@ class InteractiveManager {
           kind: 'medkit',
           icon: '🩹',
         });
+        if (callbacks.audio) callbacks.audio.playPickup();
         this.showToast('Collected Medical Kit (Press H to heal +35 HP)');
         break;
       }
@@ -866,6 +870,7 @@ class InteractiveManager {
           title: item.title,
           body: item.body,
         });
+        if (callbacks.audio) callbacks.audio.playPickup();
         if (callbacks.onOpenNote) {
           callbacks.onOpenNote(item.title, item.body);
         }
@@ -877,6 +882,7 @@ class InteractiveManager {
           return;
         }
         item.searched = true;
+        if (callbacks.audio) callbacks.audio.playDoor();
         if (item.reward) {
           this.addToInventory(item.reward);
           this.showToast(`Found ${item.reward.name} inside ${item.label}!`);
@@ -887,6 +893,7 @@ class InteractiveManager {
       }
       case 'switch': {
         item.isOn = !item.isOn;
+        if (callbacks.audio) callbacks.audio.playSwitch();
         this.showToast(`${item.label}: ${item.isOn ? 'ON' : 'OFF'}`);
         break;
       }
@@ -896,19 +903,23 @@ class InteractiveManager {
           return;
         }
         if (!this.hasPanelRequirements(item)) {
+          if (callbacks.audio) callbacks.audio.playAlarm();
           this.showToast(`Missing ${item.requiredComponentName}! Search the sector first.`);
           return;
         }
         if (item.requiresAllSwitches && !this.items.filter((i) => i.type === 'switch').every((i) => i.isOn)) {
+          if (callbacks.audio) callbacks.audio.playAlarm();
           this.showToast('Activate ALL sector light switches before overriding this panel!');
           return;
         }
+        if (callbacks.audio) callbacks.audio.playSwitch();
         if (callbacks.onOpenPowerPuzzle) {
           callbacks.onOpenPowerPuzzle(item);
         }
         break;
       }
       case 'poweredDoor': {
+        if (callbacks.audio) callbacks.audio.playAlarm();
         this.showToast('Powered Door requires 100% sector electricity.');
         break;
       }
@@ -916,8 +927,10 @@ class InteractiveManager {
         if (this.hasItem(item.requiredKey)) {
           item.unlocked = true;
           this.syncDoors();
+          if (callbacks.audio) callbacks.audio.playDoor();
           this.showToast(`Unlocked ${item.label}!`);
         } else {
+          if (callbacks.audio) callbacks.audio.playAlarm();
           this.showToast(`Locked! Requires ${item.requiredKeyName}.`);
         }
         break;

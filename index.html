@@ -28,6 +28,9 @@
         <span class="mono-label">CAM-04 // ST. JUDE ANNEX</span>
       </div>
       <div class="ward-meta">
+        <button id="btn-hud-mute" type="button" class="hud-btn mono-label" title="Toggle Mute [M]">
+          AUDIO: ON
+        </button>
         <button id="btn-hud-menu" type="button" class="hud-btn mono-label is-hidden">
           [ MENU ]
         </button>
@@ -523,6 +526,22 @@
               <div class="settings-list">
                 <label class="setting-row">
                   <span class="setting-info">
+                    <strong>Master Volume</strong>
+                    <small>Adjust ambient music and sound effects level</small>
+                  </span>
+                  <input id="setting-volume" type="range" min="0" max="100" value="70" />
+                </label>
+
+                <label class="setting-row">
+                  <span class="setting-info">
+                    <strong>Mute Audio</strong>
+                    <small>Silence all hospital music and effects</small>
+                  </span>
+                  <input id="setting-mute" type="checkbox" />
+                </label>
+
+                <label class="setting-row">
+                  <span class="setting-info">
                     <strong>CRT Scanlines</strong>
                     <small>Toggle security monitor scanline overlay</small>
                   </span>
@@ -645,7 +664,7 @@
     <!-- Bottom telemetry footer -->
     <footer class="ward-footer">
       <span id="hud-status" class="mono-label">STATE: INITIALIZING</span>
-      <span class="mono-label">PHASE 16 &bull; ATMOSPHERE &amp; EFFECTS</span>
+      <span class="mono-label">PHASE 17 &bull; AUDIO &amp; SFX</span>
     </footer>
   </div>
 
@@ -654,6 +673,7 @@
   <script src="environment.js"></script>
   <script src="interactions.js"></script>
   <script src="atmosphere.js"></script>
+  <script src="audio.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

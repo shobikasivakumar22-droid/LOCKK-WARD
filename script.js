@@ -11,6 +11,7 @@ const Player = window.Player;
 const HospitalEnvironment = window.HospitalEnvironment;
 const InteractiveManager = window.InteractiveManager;
 const AtmosphereRenderer = window.AtmosphereRenderer;
+const AudioManager = window.AudioManager;
 
 const APP_CONFIG = {
   STORAGE_KEY: 'lockedWardSettings_v1',
@@ -286,6 +287,7 @@ class WardGameplayScene extends Scene {
     this.hasMoved = false;
     this.showDebug = false;
     this.bannerTimer = 0;
+    this.footstepTimer = 0;
     this.inExitZone = false;
     this.exitScored = false;
   }
@@ -487,6 +489,7 @@ class WardGameplayScene extends Scene {
     if (engine.input.justPressed('f')) {
       if (this.battery > 0) {
         this.player.flashlightOn = !this.player.flashlightOn;
+        this.app.audio.playSwitch();
         this.app.updateHudStatus(this.player.flashlightOn);
       }
     }
@@ -502,6 +505,7 @@ class WardGameplayScene extends Scene {
     if (engine.input.justPressed('e')) {
       const beforeInvCount = this.interactives.inventory.reduce((sum, i) => sum + i.count, 0);
       this.interactives.interact({
+        audio: this.app.audio,
         onOpenNote: (title, body) => {
           this.noteOpen = true;
           this.app.openNoteModal(title, body, () => {
@@ -514,6 +518,8 @@ class WardGameplayScene extends Scene {
             () => {
               this.puzzleOpen = false;
               this.interactives.restoreSectorPower();
+              this.app.audio.playGenerator();
+              this.app.audio.playDoor();
               this.score += 500;
               this.syncAllHud();
             },
@@ -538,9 +544,18 @@ class WardGameplayScene extends Scene {
 
     this.player.update(dt, engine, this.environment.solids);
     this.atmosphere.update(dt);
-    if (this.player.isMoving && !this.hasMoved) {
-      this.hasMoved = true;
-      this.app.updateTutorialUI(this.levelId, this.getTutorialStep());
+    if (this.player.isMoving) {
+      if (!this.hasMoved) {
+        this.hasMoved = true;
+        this.app.updateTutorialUI(this.levelId, this.getTutorialStep());
+      }
+      this.footstepTimer -= dt;
+      if (this.footstepTimer <= 0) {
+        this.app.audio.playFootstep();
+        this.footstepTimer = 0.34;
+      }
+    } else {
+      this.footstepTimer = 0.05;
     }
     this.interactives.update(dt, this.player);
 
@@ -572,6 +587,7 @@ class WardGameplayScene extends Scene {
         this.damageCooldown = 1.0;
         this.damageFlash = 0.45;
         this.app.updateHealthUI(this.health);
+        this.app.audio.playAlarm();
         this.interactives.showToast(`⚠ HIT BY ${hz.label} (-18 HP)`);
         if (this.health <= 0) {
           this.interactives.showToast('CRITICAL FAILURE — RESTARTING SECTOR...');
@@ -600,6 +616,7 @@ class WardGameplayScene extends Scene {
       this.exitScored = true;
       this.score += 1000;
       this.levelCompleteOpen = true;
+      this.app.audio.playTransition();
       this.app.updateScoreUI(this.score);
       if (this.levelId === 5) {
         this.app.openVictoryModal(
@@ -925,6 +942,8 @@ class LockedWardApp {
     this.hudStatus = document.getElementById('hud-status');
     this.hudClock = document.getElementById('hud-clock');
     this.hudMenuBtn = document.getElementById('btn-hud-menu');
+    this.hudMuteBtn = document.getElementById('btn-hud-mute');
+    this.audio = new AudioManager();
     this.selectedLevelPill = document.getElementById('selected-level-pill');
     this.levelFeedback = document.getElementById('level-feedback');
     this.ambientScanlines = document.getElementById('ambient-scanlines');
@@ -1005,6 +1024,15 @@ class LockedWardApp {
     this.bindMenuEvents();
     this.applySettings();
     this.updateLevelSelectionUI();
+    this.updateMuteUI();
+
+    const unlockOnce = () => {
+      this.audio.unlock();
+      window.removeEventListener('pointerdown', unlockOnce);
+      window.removeEventListener('keydown', unlockOnce);
+    };
+    window.addEventListener('pointerdown', unlockOnce);
+    window.addEventListener('keydown', unlockOnce);
 
     setInterval(() => this.updateClock(), 1000);
 
@@ -1065,6 +1093,13 @@ class LockedWardApp {
     if (playBtn) playBtn.addEventListener('click', () => this.startGame());
     if (launchLevelBtn) launchLevelBtn.addEventListener('click', () => this.startGame());
     if (this.hudMenuBtn) this.hudMenuBtn.addEventListener('click', () => this.returnToMenu());
+    if (this.hudMuteBtn) {
+      this.hudMuteBtn.addEventListener('click', () => {
+        this.audio.unlock();
+        this.audio.toggleMute();
+        this.updateMuteUI();
+      });
+    }
     if (this.hudPauseBtn) {
       this.hudPauseBtn.addEventListener('click', () => {
         const scene = this.engine.scenes.currentScene;
@@ -1142,6 +1177,25 @@ class LockedWardApp {
     const grainInput = document.getElementById('setting-grain');
     const flickerInput = document.getElementById('setting-flicker');
     const flashlightSelect = document.getElementById('setting-flashlight');
+    const volumeInput = document.getElementById('setting-volume');
+    const muteInput = document.getElementById('setting-mute');
+
+    if (volumeInput) {
+      volumeInput.value = String(Math.round(this.audio.volume * 100));
+      volumeInput.addEventListener('input', () => {
+        this.audio.unlock();
+        this.audio.setVolume(Number(volumeInput.value) / 100);
+      });
+    }
+
+    if (muteInput) {
+      muteInput.checked = this.audio.muted;
+      muteInput.addEventListener('change', () => {
+        this.audio.unlock();
+        this.audio.setMuted(muteInput.checked);
+        this.updateMuteUI();
+      });
+    }
 
     if (scanlinesInput) {
       scanlinesInput.checked = this.settings.scanlines;
@@ -1187,10 +1241,23 @@ class LockedWardApp {
     }
 
     window.addEventListener('keydown', (event) => {
+      if (event.key.toLowerCase() === 'm') {
+        this.audio.unlock();
+        this.audio.toggleMute();
+        this.updateMuteUI();
+      }
       if (event.key === 'Escape' && this.state === 'TITLE' && this.activeScreen !== 'main') {
         this.showScreen('main');
       }
     });
+  }
+
+  updateMuteUI() {
+    if (this.hudMuteBtn) {
+      this.hudMuteBtn.textContent = this.audio.muted ? 'AUDIO: MUTED' : 'AUDIO: ON';
+    }
+    const muteInput = document.getElementById('setting-mute');
+    if (muteInput) muteInput.checked = this.audio.muted;
   }
 
   showScreen(screenName) {
@@ -1206,6 +1273,8 @@ class LockedWardApp {
     const level = LEVELS[this.selectedLevel];
     if (!level || !level.unlocked) return;
 
+    this.audio.unlock();
+    this.audio.playTransition();
     this.runLoadingSequence(`ENTERING ${level.code}: ${level.name.toUpperCase()}`, 1000, () => {
       this.state = 'ACTIVE';
       if (this.screenFade) {
@@ -1431,6 +1500,7 @@ class LockedWardApp {
 
   toggleBreaker(idx) {
     if (Number.isNaN(idx) || idx < 0 || idx > 3) return;
+    this.audio.playSwitch();
     if (this.hardPuzzle) {
       const prevIdx = (idx + 3) % 4;
       this.breakerState[prevIdx] = !this.breakerState[prevIdx];
