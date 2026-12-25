@@ -244,6 +244,39 @@
           <span id="tutorial-text" class="tutorial-text">Use WASD or Arrow Keys to move through Reception Ward.</span>
         </div>
 
+        <!-- Game Over / Lose Screen -->
+        <div id="game-over-modal" class="note-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+          <div class="note-card pause-card">
+            <p class="eyebrow mono-label status-alert">VITAL SIGNS LOST // FLATLINE</p>
+            <h3 id="gameover-title" class="panel-title">SECTOR FAILED</h3>
+            <p id="gameover-reason" class="puzzle-desc">
+              Containment hazards overwhelmed your suit in this sector.
+            </p>
+            <div class="complete-stats">
+              <div class="complete-stat">
+                <span class="mono-label">SCORE</span>
+                <strong id="gameover-score">0000</strong>
+              </div>
+              <div class="complete-stat">
+                <span class="mono-label">TIME</span>
+                <strong id="gameover-time">00:00</strong>
+              </div>
+              <div class="complete-stat">
+                <span class="mono-label">POWER</span>
+                <strong id="gameover-power">0%</strong>
+              </div>
+            </div>
+            <div class="panel-actions complete-actions">
+              <button id="btn-retry-level" type="button" class="menu-btn menu-btn--primary compact">
+                <span class="menu-btn-label">Retry Sector</span>
+              </button>
+              <button id="btn-gameover-menu" type="button" class="menu-btn compact">
+                <span class="menu-btn-label">Main Menu</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- Final Victory Sequence Modal (Sector 05) -->
         <div id="victory-modal" class="note-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="victory-title">
           <div class="note-card victory-card">
@@ -254,16 +287,16 @@
             </p>
             <div class="complete-stats victory-stats">
               <div class="complete-stat">
-                <span class="mono-label">FINAL SCORE</span>
+                <span class="mono-label">SECTOR SCORE</span>
                 <strong id="victory-score">0000</strong>
+              </div>
+              <div class="complete-stat">
+                <span class="mono-label">CAMPAIGN</span>
+                <strong id="victory-total-score">0000</strong>
               </div>
               <div class="complete-stat">
                 <span class="mono-label">TIME</span>
                 <strong id="victory-time">00:00</strong>
-              </div>
-              <div class="complete-stat">
-                <span class="mono-label">HEALTH</span>
-                <strong id="victory-hp">100</strong>
               </div>
               <div class="complete-stat">
                 <span class="mono-label">RANK</span>
@@ -746,7 +779,7 @@
     <!-- Bottom telemetry footer -->
     <footer class="ward-footer">
       <span id="hud-status" class="mono-label">STATE: INITIALIZING</span>
-      <span class="mono-label">PHASE 21 &bull; POLISH &amp; CELEBRATIONS</span>
+      <span class="mono-label">PHASE 22 &bull; WIN &amp; LOSE SYSTEMS</span>
     </footer>
   </div>
 

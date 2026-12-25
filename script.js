@@ -288,6 +288,7 @@ class WardGameplayScene extends Scene {
     this.pauseOpen = false;
     this.inventoryOpen = false;
     this.levelCompleteOpen = false;
+    this.gameOverOpen = false;
     this.hasMoved = false;
     this.showDebug = false;
     this.bannerTimer = 0;
@@ -355,6 +356,7 @@ class WardGameplayScene extends Scene {
     this.pauseOpen = false;
     this.inventoryOpen = false;
     this.levelCompleteOpen = false;
+    this.gameOverOpen = false;
     this.bannerTimer = resume ? 1.8 : 3.0;
     this.saveTimer = 2.0;
     this.powerSurgeTimer = 0;
@@ -370,6 +372,7 @@ class WardGameplayScene extends Scene {
     this.app.closeInventoryModal();
     this.app.closeLevelCompleteModal();
     this.app.closeVictoryModal();
+    this.app.closeGameOverModal();
     this.syncAllHud();
     this.persistProgress();
   }
@@ -514,7 +517,7 @@ class WardGameplayScene extends Scene {
       sp.life -= dt;
     }
 
-    if (this.levelCompleteOpen) {
+    if (this.levelCompleteOpen || this.gameOverOpen) {
       return;
     }
 
@@ -820,6 +823,7 @@ class WardGameplayScene extends Scene {
   }
 
   applyPlayerDamage(amount, sourceLabel) {
+    if (this.gameOverOpen || this.levelCompleteOpen) return;
     this.health = Math.max(0, this.health - amount);
     this.damageCooldown = 1.1;
     this.damageFlash = 0.45;
@@ -827,8 +831,18 @@ class WardGameplayScene extends Scene {
     this.app.audio.playAlarm();
     this.interactives.showToast(`⚠ HIT BY ${sourceLabel.toUpperCase()} (-${amount} HP)`);
     if (this.health <= 0) {
-      this.interactives.showToast('CRITICAL FAILURE — RESTARTING SECTOR...');
-      setTimeout(() => this.enter({ levelId: this.levelId }), 900);
+      this.gameOverOpen = true;
+      this.app.saveManager.clearActiveRun();
+      this.app.updateContinueButtonUI();
+      this.app.openGameOverModal(
+        this.level,
+        sourceLabel,
+        this.score,
+        this.sectorTimer,
+        this.interactives.getPowerProgress(),
+        () => this.enter({ levelId: this.levelId }),
+        () => this.app.returnToMenu()
+      );
     }
   }
 
@@ -1207,11 +1221,19 @@ class LockedWardApp {
 
     this.victoryModal = document.getElementById('victory-modal');
     this.victoryScore = document.getElementById('victory-score');
+    this.victoryTotalScore = document.getElementById('victory-total-score');
     this.victoryTime = document.getElementById('victory-time');
-    this.victoryHp = document.getElementById('victory-hp');
     this.victoryRank = document.getElementById('victory-rank');
     this.victoryReplayBtn = document.getElementById('btn-victory-replay');
     this.victoryMenuBtn = document.getElementById('btn-victory-menu');
+
+    this.gameOverModal = document.getElementById('game-over-modal');
+    this.gameOverReason = document.getElementById('gameover-reason');
+    this.gameOverScore = document.getElementById('gameover-score');
+    this.gameOverTime = document.getElementById('gameover-time');
+    this.gameOverPower = document.getElementById('gameover-power');
+    this.retryLevelBtn = document.getElementById('btn-retry-level');
+    this.gameOverMenuBtn = document.getElementById('btn-gameover-menu');
     this.screenFade = document.getElementById('screen-fade');
 
     this.inventoryModal = document.getElementById('inventory-modal');
@@ -1560,6 +1582,7 @@ class LockedWardApp {
     this.closeInventoryModal();
     this.closeLevelCompleteModal();
     this.closeVictoryModal();
+    this.closeGameOverModal();
     this.closeExtraPuzzles();
     if (this.tutorialBanner) this.tutorialBanner.classList.add('is-hidden');
     if (this.titleOverlay) this.titleOverlay.classList.remove('is-hidden');
@@ -1680,13 +1703,16 @@ class LockedWardApp {
 
   openVictoryModal(score, seconds, hp, onReplay, onMenu) {
     if (this.victoryScore) this.victoryScore.textContent = String(score).padStart(4, '0');
+    if (this.victoryTotalScore) {
+      const total = Object.values(this.saveManager.data.bestScores || {}).reduce((a, b) => a + b, 0);
+      this.victoryTotalScore.textContent = String(total).padStart(4, '0');
+    }
     if (this.victoryTime) {
       const total = Math.floor(seconds);
       const mins = String(Math.floor(total / 60)).padStart(2, '0');
       const secs = String(total % 60).padStart(2, '0');
       this.victoryTime.textContent = `${mins}:${secs}`;
     }
-    if (this.victoryHp) this.victoryHp.textContent = `${Math.round(hp)}`;
     if (this.victoryRank) {
       let rank = 'B';
       if (hp >= 80 && seconds <= 120) rank = 'S';
@@ -1700,6 +1726,27 @@ class LockedWardApp {
 
   closeVictoryModal() {
     if (this.victoryModal) this.victoryModal.classList.add('is-hidden');
+  }
+
+  openGameOverModal(level, sourceLabel, score, seconds, powerPct, onRetry, onMenu) {
+    if (this.gameOverReason) {
+      this.gameOverReason.textContent = `Eliminated by ${sourceLabel} in ${level.name}.`;
+    }
+    if (this.gameOverScore) this.gameOverScore.textContent = String(score).padStart(4, '0');
+    if (this.gameOverTime) {
+      const total = Math.floor(seconds);
+      const mins = String(Math.floor(total / 60)).padStart(2, '0');
+      const secs = String(total % 60).padStart(2, '0');
+      this.gameOverTime.textContent = `${mins}:${secs}`;
+    }
+    if (this.gameOverPower) this.gameOverPower.textContent = `${Math.round(powerPct)}%`;
+    if (this.retryLevelBtn) this.retryLevelBtn.onclick = () => onRetry();
+    if (this.gameOverMenuBtn) this.gameOverMenuBtn.onclick = () => onMenu();
+    if (this.gameOverModal) this.gameOverModal.classList.remove('is-hidden');
+  }
+
+  closeGameOverModal() {
+    if (this.gameOverModal) this.gameOverModal.classList.add('is-hidden');
   }
 
   closeExtraPuzzles() {
