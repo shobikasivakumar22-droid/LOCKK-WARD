@@ -1071,3 +1071,149 @@ body::before {
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* ==========================================================================
+   Phase 10: Top In-Game HUD, Pause Modal & Inventory Panel
+   ========================================================================== */
+
+.ingame-top-hud {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  right: 14px;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 12px;
+  background: rgba(6, 11, 14, 0.86);
+  border: 1px solid var(--border-steel);
+  border-radius: 4px;
+  backdrop-filter: blur(4px);
+  flex-wrap: wrap;
+}
+
+.top-hud-left,
+.top-hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.health-pill,
+.stat-pill,
+.objective-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.health-track {
+  width: 72px;
+  height: 8px;
+  background: rgba(15, 23, 27, 0.95);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.health-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #dc2626 0%, #ef4444 100%);
+  transition: width 0.2s ease;
+}
+
+.stat-val {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.objective-pill {
+  padding: 3px 10px;
+  background: rgba(13, 24, 28, 0.9);
+  border: 1px solid var(--border-clinical);
+  border-radius: 3px;
+}
+
+.obj-tag {
+  color: var(--accent-sterile);
+}
+
+.obj-text {
+  color: var(--text-primary);
+  font-size: 0.72rem;
+}
+
+.hud-btn--danger {
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+}
+
+.hud-btn--danger:hover {
+  background: rgba(185, 28, 28, 0.25);
+  border-color: #ef4444;
+}
+
+.pause-card {
+  width: min(400px, 92%);
+  text-align: center;
+}
+
+.pause-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.inv-modal-card {
+  width: min(560px, 94%);
+}
+
+.inv-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.inv-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-clinical);
+  border-radius: 4px;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.15s ease;
+}
+
+.inv-card:hover {
+  border-color: var(--accent-sterile);
+  transform: translateY(-2px);
+}
+
+.inv-card-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 1.1rem;
+}
+
+.inv-card-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.inv-card-action {
+  font-size: 0.65rem;
+  color: var(--accent-sterile);
+}

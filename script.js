@@ -270,11 +270,17 @@ class WardGameplayScene extends Scene {
     });
 
     this.battery = 100;
+    this.health = 100;
+    this.score = 0;
+    this.sectorTimer = 0;
     this.noteOpen = false;
     this.puzzleOpen = false;
+    this.pauseOpen = false;
+    this.inventoryOpen = false;
     this.showDebug = false;
     this.bannerTimer = 0;
     this.inExitZone = false;
+    this.exitScored = false;
   }
 
   enter(data = {}) {
@@ -286,17 +292,50 @@ class WardGameplayScene extends Scene {
     this.player.reset(this.level.spawn.x, this.level.spawn.y);
     this.player.flashlightOn = true;
     this.battery = 100;
+    this.health = 100;
+    this.score = 0;
+    this.sectorTimer = 0;
     this.noteOpen = false;
     this.puzzleOpen = false;
+    this.pauseOpen = false;
+    this.inventoryOpen = false;
     this.bannerTimer = 3.0;
     this.inExitZone = false;
+    this.exitScored = false;
 
+    this.app.engine.paused = false;
     this.app.closeNoteModal();
     this.app.closePowerPuzzle();
+    this.app.closePauseModal();
+    this.app.closeInventoryModal();
+    this.syncAllHud();
+  }
+
+  syncAllHud() {
     this.app.renderInventory(this.interactives, (item) => this.handleInventoryClick(item));
     this.app.updateBatteryUI(this.battery);
     this.app.updatePowerUI(this.interactives.getPowerProgress());
+    this.app.updateHealthUI(this.health);
+    this.app.updateScoreUI(this.score);
+    this.app.updateTimerUI(this.sectorTimer);
+    this.app.updateObjectiveUI(this.getCurrentObjective());
     this.app.updateHudStatus(this.player.flashlightOn);
+  }
+
+  getCurrentObjective() {
+    if (this.interactives.powerRestored) {
+      return 'REACH POWERED EXIT AIRLOCK';
+    }
+    const hasComp = this.interactives.items.some((i) => i.type === 'component' && i.collected);
+    if (!hasComp) {
+      const comp = this.interactives.items.find((i) => i.type === 'component');
+      return comp ? `FIND ${comp.label.toUpperCase()}` : 'FIND ELECTRICAL COMPONENT';
+    }
+    const switchOn = this.interactives.items.some((i) => i.type === 'switch' && i.isOn);
+    if (!switchOn) {
+      return 'ACTIVATE LIGHT SWITCH';
+    }
+    return 'SOLVE BREAKER PANEL';
   }
 
   handleInventoryClick(item) {
@@ -332,6 +371,20 @@ class WardGameplayScene extends Scene {
       this.bannerTimer = Math.max(0, this.bannerTimer - dt);
     }
 
+    if (this.pauseOpen) {
+      if (engine.input.justPressed('escape') || engine.input.justPressed('p')) {
+        this.togglePause(false);
+      }
+      return;
+    }
+
+    if (this.inventoryOpen) {
+      if (engine.input.justPressed('escape') || engine.input.justPressed('i')) {
+        this.toggleInventory(false);
+      }
+      return;
+    }
+
     if (this.noteOpen) {
       if (engine.input.justPressed('escape') || engine.input.justPressed('e')) {
         this.noteOpen = false;
@@ -348,10 +401,18 @@ class WardGameplayScene extends Scene {
       return;
     }
 
-    if (engine.input.justPressed('escape')) {
-      this.app.returnToMenu();
+    if (engine.input.justPressed('escape') || engine.input.justPressed('p')) {
+      this.togglePause(true);
       return;
     }
+
+    if (engine.input.justPressed('i')) {
+      this.toggleInventory(true);
+      return;
+    }
+
+    this.sectorTimer += dt;
+    this.app.updateTimerUI(this.sectorTimer);
 
     if (this.inExitZone && this.interactives.powerRestored && engine.input.justPressed('n')) {
       const nextId = this.levelId + 1;
@@ -377,6 +438,7 @@ class WardGameplayScene extends Scene {
     }
 
     if (engine.input.justPressed('e')) {
+      const beforeInvCount = this.interactives.inventory.reduce((sum, i) => sum + i.count, 0);
       this.interactives.interact({
         onOpenNote: (title, body) => {
           this.noteOpen = true;
@@ -390,7 +452,8 @@ class WardGameplayScene extends Scene {
             () => {
               this.puzzleOpen = false;
               this.interactives.restoreSectorPower();
-              this.app.updatePowerUI(this.interactives.getPowerProgress());
+              this.score += 500;
+              this.syncAllHud();
             },
             () => {
               this.puzzleOpen = false;
@@ -398,8 +461,11 @@ class WardGameplayScene extends Scene {
           );
         },
       });
-      this.app.updatePowerUI(this.interactives.getPowerProgress());
-      this.app.renderInventory(this.interactives, (item) => this.handleInventoryClick(item));
+      const afterInvCount = this.interactives.inventory.reduce((sum, i) => sum + i.count, 0);
+      if (afterInvCount > beforeInvCount) {
+        this.score += 100;
+      }
+      this.syncAllHud();
     }
 
     if (engine.input.justPressed('g')) {
@@ -424,6 +490,11 @@ class WardGameplayScene extends Scene {
       this.player,
       this.level.exitZone
     );
+    if (this.inExitZone && this.interactives.powerRestored && !this.exitScored) {
+      this.exitScored = true;
+      this.score += 1000;
+      this.app.updateScoreUI(this.score);
+    }
 
     for (const p of this.particles) {
       p.x += p.vx * dt;
@@ -431,6 +502,37 @@ class WardGameplayScene extends Scene {
       if (p.y < 0) p.y = engine.height;
       if (p.x < 0) p.x = engine.width;
       if (p.x > engine.width) p.x = 0;
+    }
+  }
+
+  togglePause(open) {
+    this.pauseOpen = open;
+    if (open) {
+      this.app.openPauseModal(
+        () => this.togglePause(false),
+        () => this.enter({ levelId: this.levelId }),
+        () => this.app.returnToMenu()
+      );
+    } else {
+      this.app.closePauseModal();
+    }
+  }
+
+  toggleInventory(open) {
+    this.inventoryOpen = open;
+    if (open) {
+      this.app.openInventoryModal(
+        this.interactives,
+        (item) => {
+          this.toggleInventory(false);
+          this.handleInventoryClick(item);
+        },
+        () => {
+          this.inventoryOpen = false;
+        }
+      );
+    } else {
+      this.app.closeInventoryModal();
     }
   }
 
@@ -610,12 +712,32 @@ class LockedWardApp {
     this.levelFeedback = document.getElementById('level-feedback');
     this.ambientScanlines = document.getElementById('ambient-scanlines');
     this.ambientGrain = document.getElementById('ambient-grain');
+    this.ingameTopHud = document.getElementById('ingame-top-hud');
     this.gameplayHud = document.getElementById('gameplay-hud');
+    this.healthFill = document.getElementById('health-fill');
+    this.healthValue = document.getElementById('health-value');
+    this.hudScore = document.getElementById('hud-score');
+    this.hudTimer = document.getElementById('hud-timer');
+    this.hudObjective = document.getElementById('hud-objective');
+    this.hudPauseBtn = document.getElementById('btn-hud-pause');
+    this.hudRestartBtn = document.getElementById('btn-hud-restart');
+    this.openInvBtn = document.getElementById('btn-open-inventory');
     this.inventorySlots = document.getElementById('inventory-slots');
     this.batteryFill = document.getElementById('battery-fill');
     this.batteryPercent = document.getElementById('battery-percent');
     this.powerFill = document.getElementById('power-fill');
     this.powerPercent = document.getElementById('power-percent');
+
+    this.pauseModal = document.getElementById('pause-modal');
+    this.resumeGameBtn = document.getElementById('btn-resume-game');
+    this.pauseRestartBtn = document.getElementById('btn-pause-restart');
+    this.pauseMenuBtn = document.getElementById('btn-pause-menu');
+
+    this.inventoryModal = document.getElementById('inventory-modal');
+    this.invModalGrid = document.getElementById('inv-modal-grid');
+    this.invCountLabel = document.getElementById('inv-count-label');
+    this.closeInvBtn = document.getElementById('btn-close-inventory');
+
     this.noteModal = document.getElementById('note-modal');
     this.noteModalTitle = document.getElementById('note-modal-title');
     this.noteModalBody = document.getElementById('note-modal-body');
@@ -700,6 +822,24 @@ class LockedWardApp {
     if (playBtn) playBtn.addEventListener('click', () => this.startGame());
     if (launchLevelBtn) launchLevelBtn.addEventListener('click', () => this.startGame());
     if (this.hudMenuBtn) this.hudMenuBtn.addEventListener('click', () => this.returnToMenu());
+    if (this.hudPauseBtn) {
+      this.hudPauseBtn.addEventListener('click', () => {
+        const scene = this.engine.scenes.currentScene;
+        if (scene && typeof scene.togglePause === 'function') scene.togglePause(true);
+      });
+    }
+    if (this.hudRestartBtn) {
+      this.hudRestartBtn.addEventListener('click', () => {
+        const scene = this.engine.scenes.currentScene;
+        if (scene && typeof scene.enter === 'function') scene.enter({ levelId: this.selectedLevel });
+      });
+    }
+    if (this.openInvBtn) {
+      this.openInvBtn.addEventListener('click', () => {
+        const scene = this.engine.scenes.currentScene;
+        if (scene && typeof scene.toggleInventory === 'function') scene.toggleInventory(true);
+      });
+    }
     if (this.closeNoteBtn) this.closeNoteBtn.addEventListener('click', () => this.closeNoteModal());
     if (this.closePuzzleBtn) this.closePuzzleBtn.addEventListener('click', () => this.closePowerPuzzle());
     if (this.resetPuzzleBtn) {
@@ -827,6 +967,7 @@ class LockedWardApp {
       this.state = 'ACTIVE';
       if (this.titleOverlay) this.titleOverlay.classList.add('is-hidden');
       if (this.hudMenuBtn) this.hudMenuBtn.classList.remove('is-hidden');
+      if (this.ingameTopHud) this.ingameTopHud.classList.remove('is-hidden');
       if (this.gameplayHud) this.gameplayHud.classList.remove('is-hidden');
       this.engine.scenes.switchTo('ward', { levelId: this.selectedLevel });
     });
@@ -836,12 +977,91 @@ class LockedWardApp {
     this.state = 'TITLE';
     this.closeNoteModal();
     this.closePowerPuzzle();
+    this.closePauseModal();
+    this.closeInventoryModal();
     if (this.titleOverlay) this.titleOverlay.classList.remove('is-hidden');
     if (this.hudMenuBtn) this.hudMenuBtn.classList.add('is-hidden');
+    if (this.ingameTopHud) this.ingameTopHud.classList.add('is-hidden');
     if (this.gameplayHud) this.gameplayHud.classList.add('is-hidden');
     this.showScreen('main');
     this.engine.scenes.switchTo('menuBackdrop');
     this.updateHudStatus(true);
+  }
+
+  updateHealthUI(hp) {
+    const val = Math.max(0, Math.min(100, Math.round(hp)));
+    if (this.healthFill) this.healthFill.style.width = `${val}%`;
+    if (this.healthValue) this.healthValue.textContent = String(val);
+  }
+
+  updateScoreUI(score) {
+    if (this.hudScore) this.hudScore.textContent = String(score).padStart(4, '0');
+  }
+
+  updateTimerUI(seconds) {
+    if (!this.hudTimer) return;
+    const total = Math.floor(seconds);
+    const mins = String(Math.floor(total / 60)).padStart(2, '0');
+    const secs = String(total % 60).padStart(2, '0');
+    this.hudTimer.textContent = `${mins}:${secs}`;
+  }
+
+  updateObjectiveUI(text) {
+    if (this.hudObjective) this.hudObjective.textContent = text;
+  }
+
+  openPauseModal(onResume, onRestart, onMenu) {
+    if (this.pauseModal) this.pauseModal.classList.remove('is-hidden');
+    if (this.resumeGameBtn) this.resumeGameBtn.onclick = () => onResume();
+    if (this.pauseRestartBtn) this.pauseRestartBtn.onclick = () => onRestart();
+    if (this.pauseMenuBtn) this.pauseMenuBtn.onclick = () => onMenu();
+  }
+
+  closePauseModal() {
+    if (this.pauseModal) this.pauseModal.classList.add('is-hidden');
+  }
+
+  openInventoryModal(interactives, onItemClick, onClose) {
+    if (this.invModalGrid) {
+      this.invModalGrid.innerHTML = '';
+      if (!interactives.inventory.length) {
+        const empty = document.createElement('p');
+        empty.className = 'mono-label empty-inv';
+        empty.textContent = 'NO ITEMS COLLECTED YET.';
+        this.invModalGrid.appendChild(empty);
+      } else {
+        for (const item of interactives.inventory) {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'inv-card';
+          card.innerHTML = `
+            <span class="inv-card-top">
+              <span>${item.icon}</span>
+              <span class="mono-label">${item.count > 1 ? `x${item.count}` : ''}</span>
+            </span>
+            <strong class="inv-card-name">${item.name}</strong>
+            <span class="inv-card-action mono-label">${item.kind === 'battery' ? 'USE / RECHARGE' : item.kind === 'note' ? 'READ LOG' : 'EQUIPPED'}</span>
+          `;
+          card.addEventListener('click', () => onItemClick(item));
+          this.invModalGrid.appendChild(card);
+        }
+      }
+    }
+    if (this.invCountLabel) {
+      const total = interactives.inventory.reduce((s, i) => s + i.count, 0);
+      this.invCountLabel.textContent = `${total} ITEM${total === 1 ? '' : 'S'}`;
+    }
+    if (this.closeInvBtn) {
+      this.closeInvBtn.onclick = () => {
+        this.closeInventoryModal();
+        if (onClose) onClose();
+      };
+    }
+    if (this.inventoryModal) this.inventoryModal.classList.remove('is-hidden');
+  }
+
+  closeInventoryModal() {
+    if (this.inventoryModal) this.inventoryModal.classList.add('is-hidden');
   }
 
   updatePowerUI(percent) {

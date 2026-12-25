@@ -49,6 +49,44 @@
         <!-- Glass & CRT inner shadow overlay -->
         <div class="viewport-glass" aria-hidden="true"></div>
 
+        <!-- Top In-Game HUD (Health, Score, Timer, Objective, Pause/Restart) -->
+        <div id="ingame-top-hud" class="ingame-top-hud is-hidden" aria-label="In-Game Status">
+          <div class="top-hud-left">
+            <div class="health-pill">
+              <span class="mono-label">HP</span>
+              <div class="health-track">
+                <div id="health-fill" class="health-fill"></div>
+              </div>
+              <span id="health-value" class="mono-label">100</span>
+            </div>
+            <div class="stat-pill">
+              <span class="mono-label">SCORE</span>
+              <strong id="hud-score" class="stat-val mono-label">0000</strong>
+            </div>
+            <div class="stat-pill">
+              <span class="mono-label">TIME</span>
+              <strong id="hud-timer" class="stat-val mono-label">00:00</strong>
+            </div>
+          </div>
+
+          <div class="objective-pill">
+            <span class="mono-label obj-tag">OBJ</span>
+            <span id="hud-objective" class="obj-text mono-label">LOCATE ELECTRICAL COMPONENT</span>
+          </div>
+
+          <div class="top-hud-actions">
+            <button id="btn-open-inventory" type="button" class="hud-btn mono-label" title="Inventory [I]">
+              BAG
+            </button>
+            <button id="btn-hud-pause" type="button" class="hud-btn mono-label" title="Pause [P]">
+              PAUSE
+            </button>
+            <button id="btn-hud-restart" type="button" class="hud-btn hud-btn--danger mono-label" title="Restart Sector">
+              RESTART
+            </button>
+          </div>
+        </div>
+
         <!-- Gameplay Inventory, Power & Battery HUD -->
         <div id="gameplay-hud" class="gameplay-hud is-hidden" aria-label="Inventory, Power and Battery">
           <div class="hud-meters">
@@ -108,6 +146,49 @@
               </button>
               <button id="btn-close-puzzle" type="button" class="menu-btn compact">
                 <span class="menu-btn-label">Close [ESC]</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pause Modal -->
+        <div id="pause-modal" class="note-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+          <div class="note-card pause-card">
+            <p class="eyebrow mono-label">OBSERVATION PAUSED</p>
+            <h3 id="pause-title" class="panel-title">SECTOR PAUSED</h3>
+            <p class="puzzle-desc">
+              Containment feed suspended. Choose an action below to continue.
+            </p>
+            <div class="pause-actions">
+              <button id="btn-resume-game" type="button" class="menu-btn menu-btn--primary">
+                <span class="menu-btn-label">Resume Game</span>
+              </button>
+              <button id="btn-pause-restart" type="button" class="menu-btn">
+                <span class="menu-btn-label">Restart Sector</span>
+              </button>
+              <button id="btn-pause-menu" type="button" class="menu-btn">
+                <span class="menu-btn-label">Main Menu</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Attractive Inventory Panel Modal -->
+        <div id="inventory-modal" class="note-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="inv-modal-title">
+          <div class="note-card inv-modal-card">
+            <div class="panel-head panel-head--split">
+              <div>
+                <p class="eyebrow mono-label">FIELD SATCHEL</p>
+                <h3 id="inv-modal-title" class="panel-title">INVENTORY</h3>
+              </div>
+              <span id="inv-count-label" class="mono-label">0 ITEMS</span>
+            </div>
+            <div id="inv-modal-grid" class="inv-modal-grid">
+              <p class="mono-label empty-inv">NO ITEMS COLLECTED YET.</p>
+            </div>
+            <div class="panel-actions">
+              <button id="btn-close-inventory" type="button" class="menu-btn compact">
+                <span class="menu-btn-label">Close [I / ESC]</span>
               </button>
             </div>
           </div>
@@ -478,7 +559,7 @@
     <!-- Bottom telemetry footer -->
     <footer class="ward-footer">
       <span id="hud-status" class="mono-label">STATE: INITIALIZING</span>
-      <span class="mono-label">PHASE 09 &bull; POWER RESTORATION</span>
+      <span class="mono-label">PHASE 10 &bull; HUD &amp; INVENTORY PANEL</span>
     </footer>
   </div>
 
