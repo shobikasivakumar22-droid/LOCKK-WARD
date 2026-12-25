@@ -35,7 +35,7 @@ const LEVELS = {
   },
   2: {
     code: 'SECTOR 02',
-    name: 'Intensive Care Unit',
+    name: 'Patient Ward 301',
     unlocked: true,
     tint: 'rgba(56, 189, 248, ',
     doorAlert: 'rgba(239, 68, 68, ',
@@ -273,6 +273,9 @@ class WardGameplayScene extends Scene {
     this.health = 100;
     this.score = 0;
     this.sectorTimer = 0;
+    this.damageCooldown = 0;
+    this.damageFlash = 0;
+    this.hazards = [];
     this.noteOpen = false;
     this.puzzleOpen = false;
     this.pauseOpen = false;
@@ -297,6 +300,9 @@ class WardGameplayScene extends Scene {
     this.health = 100;
     this.score = 0;
     this.sectorTimer = 0;
+    this.damageCooldown = 0;
+    this.damageFlash = 0;
+    this.hazards = (this.environment.data.hazards || []).map((h) => ({ ...h }));
     this.noteOpen = false;
     this.puzzleOpen = false;
     this.pauseOpen = false;
@@ -351,10 +357,12 @@ class WardGameplayScene extends Scene {
     if (this.interactives.powerRestored) {
       return 'REACH POWERED EXIT AIRLOCK';
     }
-    const hasComp = this.interactives.items.some((i) => i.type === 'component' && i.collected);
-    if (!hasComp) {
-      const comp = this.interactives.items.find((i) => i.type === 'component');
-      return comp ? `FIND ${comp.label.toUpperCase()}` : 'FIND ELECTRICAL COMPONENT';
+    const hasAllComps = this.interactives.items
+      .filter((i) => i.type === 'component')
+      .every((i) => i.collected);
+    if (!hasAllComps) {
+      const missing = this.interactives.items.find((i) => i.type === 'component' && !i.collected);
+      return missing ? `FIND ${missing.label.toUpperCase()}` : 'FIND ELECTRICAL COMPONENTS';
     }
     const switchOn = this.interactives.items.some((i) => i.type === 'switch' && i.isOn);
     if (!switchOn) {
@@ -366,6 +374,8 @@ class WardGameplayScene extends Scene {
   handleInventoryClick(item) {
     if (item.kind === 'battery') {
       this.useBattery();
+    } else if (item.kind === 'medkit') {
+      this.useMedkit();
     } else if (item.kind === 'note' && item.title) {
       this.noteOpen = true;
       this.app.openNoteModal(item.title, item.body, () => {
@@ -373,6 +383,20 @@ class WardGameplayScene extends Scene {
       });
     } else if (item.kind === 'key') {
       this.interactives.showToast(`${item.name}: Use at matching locked door [E].`);
+    }
+  }
+
+  useMedkit() {
+    if (this.health >= 100) {
+      this.interactives.showToast('Health is already full.');
+      return;
+    }
+    if (this.interactives.consumeMedkit()) {
+      this.health = Math.min(100, this.health + 35);
+      this.interactives.showToast('Used Medical Kit (+35 HP).');
+      this.syncAllHud();
+    } else {
+      this.interactives.showToast('No Medical Kits in inventory.');
     }
   }
 
@@ -466,6 +490,10 @@ class WardGameplayScene extends Scene {
       this.useBattery();
     }
 
+    if (engine.input.justPressed('h')) {
+      this.useMedkit();
+    }
+
     if (engine.input.justPressed('e')) {
       const beforeInvCount = this.interactives.inventory.reduce((sum, i) => sum + i.count, 0);
       this.interactives.interact({
@@ -486,7 +514,8 @@ class WardGameplayScene extends Scene {
             },
             () => {
               this.puzzleOpen = false;
-            }
+            },
+            this.levelId >= 2
           );
         },
       });
@@ -507,6 +536,43 @@ class WardGameplayScene extends Scene {
       this.app.updateTutorialUI(this.levelId, this.getTutorialStep());
     }
     this.interactives.update(dt, this.player);
+
+    // Update moving environmental hazards & check player collision
+    if (this.damageCooldown > 0) this.damageCooldown = Math.max(0, this.damageCooldown - dt);
+    if (this.damageFlash > 0) this.damageFlash = Math.max(0, this.damageFlash - dt);
+
+    for (const hz of this.hazards) {
+      const dx = hz.x2 - hz.x1;
+      const dy = hz.y2 - hz.y1;
+      const len = Math.hypot(dx, dy) || 1;
+      const step = (hz.speed * dt) / len;
+      hz.t = (hz.t ?? 0) + step * hz.dir;
+      if (hz.t >= 1) {
+        hz.t = 1;
+        hz.dir = -1;
+      } else if (hz.t <= 0) {
+        hz.t = 0;
+        hz.dir = 1;
+      }
+      hz.x = hz.x1 + dx * hz.t;
+      hz.y = hz.y1 + dy * hz.t;
+
+      if (
+        this.damageCooldown <= 0 &&
+        Math.hypot(this.player.x - hz.x, this.player.y - hz.y) < this.player.radius + hz.radius
+      ) {
+        this.health = Math.max(0, this.health - 18);
+        this.damageCooldown = 1.0;
+        this.damageFlash = 0.45;
+        this.app.updateHealthUI(this.health);
+        this.interactives.showToast(`⚠ HIT BY ${hz.label} (-18 HP)`);
+        if (this.health <= 0) {
+          this.interactives.showToast('CRITICAL FAILURE — RESTARTING SECTOR...');
+          setTimeout(() => this.enter({ levelId: this.levelId }), 900);
+          return;
+        }
+      }
+    }
 
     // Battery drain while flashlight is on
     if (this.player.flashlightOn) {
@@ -554,6 +620,37 @@ class WardGameplayScene extends Scene {
       if (p.y < 0) p.y = engine.height;
       if (p.x < 0) p.x = engine.width;
       if (p.x > engine.width) p.x = 0;
+    }
+  }
+
+  renderHazards(ctx, t) {
+    for (const hz of this.hazards) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.14)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(hz.x1, hz.y1);
+      ctx.lineTo(hz.x2, hz.y2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const pulse = 0.65 + 0.35 * Math.sin(t * 9);
+      const color = hz.kind === 'electric' ? '56, 189, 248' : '34, 197, 94';
+      const g = ctx.createRadialGradient(hz.x, hz.y, 2, hz.x, hz.y, hz.radius * 1.6);
+      g.addColorStop(0, `rgba(${color}, ${(0.75 * pulse).toFixed(2)})`);
+      g.addColorStop(1, `rgba(${color}, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(hz.x, hz.y, hz.radius * 1.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = hz.kind === 'electric' ? '#38bdf8' : '#4ade80';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(hz.x, hz.y, hz.radius * 0.6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
   }
 
@@ -617,10 +714,22 @@ class WardGameplayScene extends Scene {
     // 3. Interactive objects, switches, locked doors & prompts
     this.interactives.render(ctx, t);
 
+    // 3b. Moving environmental hazards (electric arcs & toxic vents)
+    this.renderHazards(ctx, t);
+
     // 4. 2D Hospital Survivor Player Character
     this.player.render(ctx);
 
-    // 5. Localized flickering hospital lighting pools
+    // 5. Limited visibility darkness shroud (stronger in Level 2+)
+    const darkness = this.environment.data.darkness || 0;
+    if (darkness > 0 && !this.interactives.powerRestored) {
+      ctx.save();
+      ctx.fillStyle = `rgba(2, 4, 6, ${darkness})`;
+      ctx.fillRect(48, 48, 1184, 624);
+      ctx.restore();
+    }
+
+    // 6. Localized flickering hospital lighting pools
     this.environment.renderLighting(ctx, t, this.app.settings.flicker);
 
     // 5. Darkness & directional flashlight cone
@@ -694,6 +803,14 @@ class WardGameplayScene extends Scene {
         ? 'SECTOR POWER RESTORED! PRESS [N] FOR NEXT SECTOR OR [ESC] FOR MENU'
         : 'AIRLOCK UNPOWERED — RESTORE SECTOR ELECTRICITY FIRST';
       ctx.fillText(exitMsg, w / 2, h - 68);
+      ctx.restore();
+    }
+
+    // Red damage vignette flash
+    if (this.damageFlash > 0) {
+      ctx.save();
+      ctx.fillStyle = `rgba(220, 38, 38, ${(this.damageFlash * 0.65).toFixed(3)})`;
+      ctx.fillRect(0, 0, w, h);
       ctx.restore();
     }
 
@@ -813,6 +930,7 @@ class LockedWardApp {
     this.resetPuzzleBtn = document.getElementById('btn-reset-puzzle');
     this.closePuzzleBtn = document.getElementById('btn-close-puzzle');
     this.breakerState = [false, true, false, true];
+    this.hardPuzzle = false;
     this._onSolvePuzzle = null;
     this._onClosePuzzle = null;
   }
@@ -1172,9 +1290,10 @@ class LockedWardApp {
     }
   }
 
-  openPowerPuzzle(onSolve, onClose) {
+  openPowerPuzzle(onSolve, onClose, hardMode = false) {
     this._onSolvePuzzle = onSolve || null;
     this._onClosePuzzle = onClose || null;
+    this.hardPuzzle = Boolean(hardMode);
     this.breakerState = [false, true, false, true];
     this.renderBreakers();
     if (this.puzzleModal) this.puzzleModal.classList.remove('is-hidden');
@@ -1191,6 +1310,10 @@ class LockedWardApp {
 
   toggleBreaker(idx) {
     if (Number.isNaN(idx) || idx < 0 || idx > 3) return;
+    if (this.hardPuzzle) {
+      const prevIdx = (idx + 3) % 4;
+      this.breakerState[prevIdx] = !this.breakerState[prevIdx];
+    }
     this.breakerState[idx] = !this.breakerState[idx];
     const nextIdx = (idx + 1) % 4;
     this.breakerState[nextIdx] = !this.breakerState[nextIdx];

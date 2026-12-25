@@ -75,9 +75,28 @@ const SECTOR_INTERACTABLES = {
       type: 'note',
       x: 620,
       y: 328,
-      label: 'ICU Nurse Memo',
-      title: 'ICU POWER PROTOCOL',
-      body: 'The Trauma Powered Door only opens when sector electricity is 100% restored. Recover the Copper Relay from ICU Bay 01, flip the ICU Overhead Switch, and solve the Equipment Storage breaker panel.',
+      label: 'Patient Chart 301',
+      title: 'PATIENT WARD 301 — SECURITY LOG',
+      body: 'Live electrical cables and toxic vents are active in the central hall. Grab the Ward 301-A Key in Ward 301-B, unlock Ward 301-A for the Copper Relay & Storage Key, then unlock Equipment Storage for the Backup Capacitor and Breaker Panel.',
+    },
+    {
+      id: 's2-key-301a',
+      type: 'key',
+      x: 315,
+      y: 615,
+      label: 'Ward 301-A Key',
+      keyId: 'key-301a',
+    },
+    {
+      id: 's2-door-301a',
+      type: 'lockedDoor',
+      x: 408,
+      y: 218,
+      w: 20,
+      h: 110,
+      label: 'Ward 301-A Door',
+      requiredKey: 'key-301a',
+      requiredKeyName: 'Ward 301-A Key',
     },
     {
       id: 's2-fuse-1',
@@ -86,6 +105,40 @@ const SECTOR_INTERACTABLES = {
       y: 134,
       label: 'Copper Relay',
       componentId: 'comp-relay-2',
+    },
+    {
+      id: 's2-medkit-1',
+      type: 'medkit',
+      x: 140,
+      y: 230,
+      label: 'Medical Kit',
+    },
+    {
+      id: 's2-key-storage',
+      type: 'key',
+      x: 115,
+      y: 80,
+      label: 'Storage Key',
+      keyId: 'key-storage',
+    },
+    {
+      id: 's2-door-storage',
+      type: 'lockedDoor',
+      x: 828,
+      y: 450,
+      w: 20,
+      h: 100,
+      label: 'Storage Room Door',
+      requiredKey: 'key-storage',
+      requiredKeyName: 'Storage Key',
+    },
+    {
+      id: 's2-cap-2',
+      type: 'component',
+      x: 1110,
+      y: 420,
+      label: 'Backup Capacitor',
+      componentId: 'comp-cap-2',
     },
     {
       id: 's2-cabinet-1',
@@ -101,25 +154,32 @@ const SECTOR_INTERACTABLES = {
       id: 's2-battery-1',
       type: 'battery',
       x: 160,
-      y: 220,
+      y: 560,
+      label: 'Lithium Battery',
+    },
+    {
+      id: 's2-battery-2',
+      type: 'battery',
+      x: 890,
+      y: 250,
       label: 'Lithium Battery',
     },
     {
       id: 's2-switch-1',
       type: 'switch',
       x: 428,
-      y: 336,
-      label: 'ICU Overhead Switch',
-      light: { x: 240, y: 460, radius: 220, color: '56, 189, 248' },
+      y: 495,
+      label: 'Ward 301 Overhead Switch',
+      light: { x: 610, y: 360, radius: 260, color: '56, 189, 248' },
     },
     {
       id: 's2-panel-1',
       type: 'panel',
       x: 1140,
       y: 620,
-      label: 'ICU Electrical Panel',
-      requiredComponent: 'comp-relay-2',
-      requiredComponentName: 'Copper Relay',
+      label: 'Ward 301 Breaker Panel',
+      requiredComponents: ['comp-relay-2', 'comp-cap-2'],
+      requiredComponentName: 'Relay & Capacitor',
     },
     {
       id: 's2-door-1',
@@ -291,6 +351,26 @@ class InteractiveManager {
     return true;
   }
 
+  consumeMedkit() {
+    const idx = this.inventory.findIndex((i) => i.kind === 'medkit' && i.count > 0);
+    if (idx === -1) return false;
+    this.inventory[idx].count -= 1;
+    if (this.inventory[idx].count <= 0) {
+      this.inventory.splice(idx, 1);
+    }
+    return true;
+  }
+
+  hasPanelRequirements(panel) {
+    if (Array.isArray(panel.requiredComponents)) {
+      return panel.requiredComponents.every((id) => this.hasItem(id));
+    }
+    if (panel.requiredComponent) {
+      return this.hasItem(panel.requiredComponent);
+    }
+    return true;
+  }
+
   showToast(message) {
     this.toastText = message;
     this.toastTimer = 3.0;
@@ -337,6 +417,8 @@ class InteractiveManager {
         return `[E] Collect ${item.label}`;
       case 'key':
         return `[E] Pick up ${item.label}`;
+      case 'medkit':
+        return `[E] Pick up ${item.label}`;
       case 'battery':
         return `[E] Pick up ${item.label}`;
       case 'note':
@@ -347,7 +429,7 @@ class InteractiveManager {
         return `[E] Toggle ${item.label} (${item.isOn ? 'ON' : 'OFF'})`;
       case 'panel':
         if (item.powered) return `${item.label} (ONLINE)`;
-        return this.hasItem(item.requiredComponent)
+        return this.hasPanelRequirements(item)
           ? `[E] Open ${item.label}`
           : `NEEDS ${item.requiredComponentName}`;
       case 'poweredDoor':
@@ -399,12 +481,23 @@ class InteractiveManager {
       case 'key': {
         item.collected = true;
         this.addToInventory({
-          id: item.id,
+          id: item.keyId || item.id,
           name: item.label,
           kind: 'key',
           icon: '🔑',
         });
         this.showToast(`Collected ${item.label}`);
+        break;
+      }
+      case 'medkit': {
+        item.collected = true;
+        this.addToInventory({
+          id: 'item-medkit',
+          name: 'Medical Kit',
+          kind: 'medkit',
+          icon: '🩹',
+        });
+        this.showToast('Collected Medical Kit (Press H to heal +35 HP)');
         break;
       }
       case 'note': {
@@ -445,7 +538,7 @@ class InteractiveManager {
           this.showToast(`${item.label} is already online.`);
           return;
         }
-        if (item.requiredComponent && !this.hasItem(item.requiredComponent)) {
+        if (!this.hasPanelRequirements(item)) {
           this.showToast(`Missing ${item.requiredComponentName}! Search the sector first.`);
           return;
         }
@@ -526,6 +619,31 @@ class InteractiveManager {
           ctx.font = '700 13px sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText('⚡', item.x, item.y + 5);
+          break;
+        }
+        case 'key': {
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = `rgba(251, 191, 36, ${pulse.toFixed(2)})`;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(item.x, item.y, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = '700 12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('🔑', item.x, item.y + 4);
+          break;
+        }
+        case 'medkit': {
+          ctx.fillStyle = '#f8fafc';
+          ctx.strokeStyle = `rgba(239, 68, 68, ${pulse.toFixed(2)})`;
+          ctx.lineWidth = 1.6;
+          ctx.fillRect(item.x - 11, item.y - 9, 22, 18);
+          ctx.strokeRect(item.x - 11, item.y - 9, 22, 18);
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(item.x - 2, item.y - 6, 4, 12);
+          ctx.fillRect(item.x - 6, item.y - 2, 12, 4);
           break;
         }
         case 'battery': {
