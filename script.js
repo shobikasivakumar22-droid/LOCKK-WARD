@@ -10,6 +10,7 @@ const { Collision, Scene, GameEngine } = window.LockedWardEngine;
 const Player = window.Player;
 const HospitalEnvironment = window.HospitalEnvironment;
 const InteractiveManager = window.InteractiveManager;
+const AtmosphereRenderer = window.AtmosphereRenderer;
 
 const APP_CONFIG = {
   STORAGE_KEY: 'lockedWardSettings_v1',
@@ -260,6 +261,7 @@ class WardGameplayScene extends Scene {
     this.level = LEVELS[1];
     this.environment = new HospitalEnvironment(1);
     this.interactives = new InteractiveManager(1, this.environment);
+    this.atmosphere = new AtmosphereRenderer(1280, 720);
     this.particles = createDustParticles(36, 1280, 720);
 
     this.player = new Player({
@@ -535,6 +537,7 @@ class WardGameplayScene extends Scene {
     }
 
     this.player.update(dt, engine, this.environment.solids);
+    this.atmosphere.update(dt);
     if (this.player.isMoving && !this.hasMoved) {
       this.hasMoved = true;
       this.app.updateTutorialUI(this.levelId, this.getTutorialStep());
@@ -707,6 +710,9 @@ class WardGameplayScene extends Scene {
     // 1. Detailed abandoned hospital rooms, floors, decals, shadows & furniture
     this.environment.renderBase(ctx, t);
 
+    // 1b. Dynamic directional shadows cast from flashlight
+    this.atmosphere.renderDynamicShadows(ctx, this.player, this.environment.solids);
+
     // 2. Exit / Airlock Zone
     const ez = this.level.exitZone;
     const exitPulse = 0.25 + 0.2 * Math.sin(t * 3);
@@ -734,16 +740,22 @@ class WardGameplayScene extends Scene {
     // 4. 2D Hospital Survivor Player Character
     this.player.render(ctx);
 
-    // 5. Limited visibility darkness shroud (stronger in Level 2+)
-    const darkness = this.environment.data.darkness || 0;
-    if (darkness > 0 && !this.interactives.powerRestored) {
-      ctx.save();
-      ctx.fillStyle = `rgba(2, 4, 6, ${darkness})`;
-      ctx.fillRect(48, 48, 1184, 624);
-      ctx.restore();
-    }
+    // 5. Offscreen darkness mask with flashlight cone & room light cutouts
+    this.atmosphere.renderDarknessMask(ctx, {
+      player: this.player,
+      baseDarkness: this.environment.data.darkness || 0.36,
+      flashlightPower: this.app.settings.flashlightPower,
+      flickerEnabled: this.app.settings.flicker,
+      elapsedTime: t,
+      powerRestored: this.interactives.powerRestored,
+      lights: this.environment.data.lights || [],
+      switches: this.interactives.items.filter((i) => i.type === 'switch'),
+    });
 
-    // 6. Localized flickering hospital lighting pools + Level 3 strobe effect
+    // 5b. Drifting fog wisps & ambient electrical sparks
+    this.atmosphere.renderFogAndSparks(ctx, t);
+
+    // 6. Localized flickering hospital lighting pools + strobe effect
     this.environment.renderLighting(ctx, t, this.app.settings.flicker);
 
     if (this.environment.data.strobe && !this.interactives.powerRestored && this.app.settings.flicker) {
@@ -957,6 +969,7 @@ class LockedWardApp {
     this.victoryRank = document.getElementById('victory-rank');
     this.victoryReplayBtn = document.getElementById('btn-victory-replay');
     this.victoryMenuBtn = document.getElementById('btn-victory-menu');
+    this.screenFade = document.getElementById('screen-fade');
 
     this.inventoryModal = document.getElementById('inventory-modal');
     this.invModalGrid = document.getElementById('inv-modal-grid');
@@ -1195,6 +1208,10 @@ class LockedWardApp {
 
     this.runLoadingSequence(`ENTERING ${level.code}: ${level.name.toUpperCase()}`, 1000, () => {
       this.state = 'ACTIVE';
+      if (this.screenFade) {
+        this.screenFade.classList.add('is-fading');
+        setTimeout(() => this.screenFade.classList.remove('is-fading'), 240);
+      }
       if (this.titleOverlay) this.titleOverlay.classList.add('is-hidden');
       if (this.hudMenuBtn) this.hudMenuBtn.classList.remove('is-hidden');
       if (this.ingameTopHud) this.ingameTopHud.classList.remove('is-hidden');
