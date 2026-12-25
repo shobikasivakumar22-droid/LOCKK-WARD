@@ -323,6 +323,140 @@ const SECTOR_INTERACTABLES = {
       label: 'Theatre Powered Exit',
     },
   ],
+  4: [
+    {
+      id: 's4-note-1',
+      type: 'note',
+      x: 240,
+      y: 350,
+      label: 'Quarantine Memo',
+      title: 'SOUTH ISOLATION — LOCKDOWN PROTOCOL',
+      body: 'Bio-spores have flooded the lab. Grab the Cell Block Key in Cell Block S-2, unlock Cell Block S-1 for the Core Keycard & Isolation Transformer, recover the Thermal Fuse from the Lab Archive, activate BOTH Air Scrubbers, and solve the 12s Core Breaker!',
+    },
+    {
+      id: 's4-key-cell',
+      type: 'key',
+      x: 280,
+      y: 615,
+      label: 'Cell Block Key',
+      keyId: 'key-cell-4',
+    },
+    {
+      id: 's4-door-cell',
+      type: 'lockedDoor',
+      x: 160,
+      y: 268,
+      w: 96,
+      h: 20,
+      label: 'Cell Block S-1 Door',
+      requiredKey: 'key-cell-4',
+      requiredKeyName: 'Cell Block Key',
+    },
+    {
+      id: 's4-key-core',
+      type: 'key',
+      x: 115,
+      y: 195,
+      label: 'Core Keycard',
+      keyId: 'key-core-4',
+    },
+    {
+      id: 's4-trans-4',
+      type: 'component',
+      x: 270,
+      y: 110,
+      label: 'Isolation Transformer',
+      componentId: 'comp-trans-4',
+    },
+    {
+      id: 's4-cabinet-lab',
+      type: 'cabinet',
+      x: 465,
+      y: 123,
+      w: 90,
+      h: 46,
+      label: 'Lab Archive',
+      reward: { id: 'comp-fuse-4', name: 'Thermal Fuse', kind: 'component', icon: '⚡' },
+    },
+    {
+      id: 's4-medkit-4',
+      type: 'medkit',
+      x: 115,
+      y: 510,
+      label: 'Medical Kit',
+    },
+    {
+      id: 's4-battery-1',
+      type: 'battery',
+      x: 785,
+      y: 100,
+      label: 'Lithium Battery',
+    },
+    {
+      id: 's4-battery-2',
+      type: 'battery',
+      x: 785,
+      y: 600,
+      label: 'Lithium Battery',
+    },
+    {
+      id: 's4-switch-1',
+      type: 'switch',
+      x: 388,
+      y: 230,
+      label: 'North Scrubber Switch',
+      light: { x: 610, y: 210, radius: 240, color: '94, 234, 212' },
+    },
+    {
+      id: 's4-switch-2',
+      type: 'switch',
+      x: 660,
+      y: 590,
+      label: 'South Scrubber Switch',
+      light: { x: 660, y: 540, radius: 240, color: '56, 189, 248' },
+    },
+    {
+      id: 's4-door-core',
+      type: 'lockedDoor',
+      x: 848,
+      y: 310,
+      w: 20,
+      h: 100,
+      label: 'Core Security Door',
+      requiredKey: 'key-core-4',
+      requiredKeyName: 'Core Keycard',
+    },
+    {
+      id: 's4-cabinet-haz',
+      type: 'cabinet',
+      x: 1015,
+      y: 557,
+      w: 110,
+      h: 54,
+      label: 'Hazmat Locker',
+      reward: { id: 'item-medkit', name: 'Medical Kit', kind: 'medkit', icon: '🩹' },
+    },
+    {
+      id: 's4-panel-1',
+      type: 'panel',
+      x: 1040,
+      y: 360,
+      label: 'Containment Breaker Panel',
+      requiredComponents: ['comp-trans-4', 'comp-fuse-4'],
+      requiredComponentName: 'Transformer & Thermal Fuse',
+      requiresAllSwitches: true,
+      timedSeconds: 12,
+    },
+    {
+      id: 's4-door-1',
+      type: 'poweredDoor',
+      x: 1138,
+      y: 300,
+      w: 18,
+      h: 120,
+      label: 'South Isolation Exit',
+    },
+  ],
 };
 
 class InteractiveManager {
@@ -362,8 +496,15 @@ class InteractiveManager {
     const switches = this.items.filter((i) => i.type === 'switch');
     const panelDone = this.items.some((i) => i.type === 'panel' && i.powered);
 
-    const compPct = comps.length
-      ? (comps.filter((i) => i.collected).length / comps.length) * 33
+    const hasCompInInv = (id) => this.hasItem(id);
+    const collectedComps = comps.filter((i) => i.collected).length;
+    const cabinetComps = this.items.filter(
+      (i) => i.type === 'cabinet' && i.reward && i.reward.kind === 'component' && hasCompInInv(i.reward.id)
+    ).length;
+    const totalComps = comps.length + this.items.filter((i) => i.type === 'cabinet' && i.reward && i.reward.kind === 'component').length;
+
+    const compPct = totalComps
+      ? ((collectedComps + cabinetComps) / totalComps) * 33
       : 33;
     const switchPct = switches.length
       ? (switches.filter((i) => i.isOn).length / switches.length) * 33

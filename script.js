@@ -69,11 +69,11 @@ const LEVELS = {
   },
   4: {
     code: 'SECTOR 04',
-    name: 'Operating Theatre B',
-    unlocked: false,
+    name: 'South Isolation',
+    unlocked: true,
     tint: 'rgba(248, 113, 113, ',
     doorAlert: 'rgba(220, 38, 38, ',
-    spawn: { x: 150, y: 360 },
+    spawn: { x: 110, y: 360 },
     exitZone: { x: 1170, y: 300, w: 62, h: 120 },
     obstacles: [],
   },
@@ -743,6 +743,18 @@ class WardGameplayScene extends Scene {
         ctx.fillRect(48, 48, 1184, 624);
         ctx.restore();
       }
+    }
+
+    // Bio-haze atmosphere in South Isolation until scrubbers are activated
+    const allSwitchesOn = this.interactives.items
+      .filter((i) => i.type === 'switch')
+      .every((i) => i.isOn);
+    if (this.environment.data.bioHaze && !allSwitchesOn) {
+      const hazePulse = 0.06 + 0.03 * Math.sin(t * 1.8);
+      ctx.save();
+      ctx.fillStyle = `rgba(34, 197, 94, ${hazePulse.toFixed(3)})`;
+      ctx.fillRect(48, 48, 1184, 624);
+      ctx.restore();
     }
 
     // 5. Darkness & directional flashlight cone
