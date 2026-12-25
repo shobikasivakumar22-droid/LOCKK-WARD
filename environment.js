@@ -57,6 +57,10 @@ const SECTOR_ENVIRONMENTS = {
       // Records & Security
       { x: 980, y: 96, w: 130, h: 44, kind: 'cabinet', label: 'ARCHIVE' },
       { x: 980, y: 560, w: 140, h: 46, kind: 'reception', label: 'SECURITY' },
+
+      // Exit Airlock Alcove Walls
+      { x: 1138, y: 280, w: 94, h: 20, kind: 'wall' },
+      { x: 1138, y: 420, w: 94, h: 20, kind: 'wall' },
     ],
     decals: [
       { x: 200, y: 345, r: 22, kind: 'blood' },
@@ -107,6 +111,10 @@ const SECTOR_ENVIRONMENTS = {
       { x: 940, y: 120, w: 116, h: 56, kind: 'bed', label: 'GURNEY' },
       { x: 940, y: 460, w: 120, h: 46, kind: 'cabinet', label: 'SUPPLY RACK' },
       { x: 1090, y: 520, w: 60, h: 60, kind: 'equipment', label: 'O2 TANKS' },
+
+      // Exit Airlock Alcove Walls
+      { x: 1138, y: 68, w: 94, h: 20, kind: 'wall' },
+      { x: 1138, y: 188, w: 94, h: 20, kind: 'wall' },
     ],
     hazards: [
       {
@@ -184,6 +192,10 @@ const SECTOR_ENVIRONMENTS = {
       { x: 540, y: 490, w: 120, h: 56, kind: 'equipment', label: 'LIFE SUPPORT' },
       { x: 960, y: 140, w: 110, h: 52, kind: 'equipment', label: 'TURBINE A' },
       { x: 960, y: 520, w: 90, h: 46, kind: 'cabinet', label: 'BIOHAZARD' },
+
+      // Exit Airlock Alcove Walls
+      { x: 1138, y: 280, w: 94, h: 20, kind: 'wall' },
+      { x: 1138, y: 420, w: 94, h: 20, kind: 'wall' },
     ],
     hazards: [
       {
@@ -281,6 +293,10 @@ const SECTOR_ENVIRONMENTS = {
       { x: 600, y: 520, w: 120, h: 52, kind: 'equipment', label: 'SCRUBBER UNIT' },
       { x: 960, y: 130, w: 110, h: 54, kind: 'equipment', label: 'REACTOR A' },
       { x: 960, y: 530, w: 110, h: 54, kind: 'cabinet', label: 'HAZMAT LOCKER' },
+
+      // Exit Airlock Alcove Walls
+      { x: 1138, y: 280, w: 94, h: 20, kind: 'wall' },
+      { x: 1138, y: 420, w: 94, h: 20, kind: 'wall' },
     ],
     hazards: [
       {
@@ -379,6 +395,10 @@ const SECTOR_ENVIRONMENTS = {
       { x: 420, y: 96, w: 86, h: 46, kind: 'cabinet', label: 'TURBINE LOCKER' },
       { x: 950, y: 120, w: 120, h: 56, kind: 'equipment', label: 'MAIN BUS' },
       { x: 950, y: 540, w: 120, h: 56, kind: 'reception', label: 'GRID CONSOLE' },
+
+      // Exit Airlock Alcove Walls
+      { x: 1138, y: 280, w: 94, h: 20, kind: 'wall' },
+      { x: 1138, y: 420, w: 94, h: 20, kind: 'wall' },
     ],
     hazards: [
       {
