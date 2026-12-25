@@ -1,0 +1,523 @@
+'use strict';
+
+/**
+ * Locked Ward - Phase 08: Interactive Hospital Objects & Inventory
+ * Supports keys, locked doors, light switches, batteries, readable notes,
+ * searchable cabinets, and electrical panels with [E] prompts.
+ */
+
+const SECTOR_INTERACTABLES = {
+  1: [
+    {
+      id: 's1-note-1',
+      type: 'note',
+      x: 205,
+      y: 142,
+      label: 'Reception Note',
+      title: 'TRIAGE SHIFT LOG — 02:40 AM',
+      body: 'Power failed across Wing 04 right after the lockdown alarm. Dr. Vance locked the Emergency Bay and left the Ward Keycard inside the Records Archive cabinet. Find a battery if your torch starts dying.',
+    },
+    {
+      id: 's1-cabinet-1',
+      type: 'cabinet',
+      x: 1045,
+      y: 118,
+      w: 130,
+      h: 44,
+      label: 'Archive Cabinet',
+      reward: { id: 'key-ward', name: 'Ward Keycard', kind: 'key', icon: '🔑' },
+    },
+    {
+      id: 's1-battery-1',
+      type: 'battery',
+      x: 165,
+      y: 530,
+      label: 'Lithium Battery',
+    },
+    {
+      id: 's1-switch-1',
+      type: 'switch',
+      x: 492,
+      y: 286,
+      label: 'Corridor Light Switch',
+      light: { x: 760, y: 360, radius: 220, color: '110, 231, 216' },
+    },
+    {
+      id: 's1-panel-1',
+      type: 'panel',
+      x: 1050,
+      y: 560,
+      label: 'Sector 01 Breaker Panel',
+    },
+    {
+      id: 's1-door-1',
+      type: 'lockedDoor',
+      x: 1138,
+      y: 300,
+      w: 18,
+      h: 120,
+      label: 'Airlock Security Door',
+      requiredKey: 'key-ward',
+      requiredKeyName: 'Ward Keycard',
+    },
+  ],
+  2: [
+    {
+      id: 's2-note-1',
+      type: 'note',
+      x: 620,
+      y: 328,
+      label: 'ICU Nurse Memo',
+      title: 'ICU OVERRIDE MEMO',
+      body: 'The Trauma Exit is sealed by the magnetic lock. Restore power at the Equipment Storage electrical panel and grab the ICU Master Key from the supply rack.',
+    },
+    {
+      id: 's2-cabinet-1',
+      type: 'cabinet',
+      x: 1000,
+      y: 483,
+      w: 120,
+      h: 46,
+      label: 'Supply Rack',
+      reward: { id: 'key-icu', name: 'ICU Master Key', kind: 'key', icon: '🔑' },
+    },
+    {
+      id: 's2-battery-1',
+      type: 'battery',
+      x: 160,
+      y: 220,
+      label: 'Lithium Battery',
+    },
+    {
+      id: 's2-switch-1',
+      type: 'switch',
+      x: 428,
+      y: 336,
+      label: 'ICU Overhead Switch',
+      light: { x: 240, y: 460, radius: 210, color: '56, 189, 248' },
+    },
+    {
+      id: 's2-panel-1',
+      type: 'panel',
+      x: 1140,
+      y: 620,
+      label: 'ICU Electrical Panel',
+    },
+    {
+      id: 's2-door-1',
+      type: 'lockedDoor',
+      x: 1138,
+      y: 88,
+      w: 18,
+      h: 100,
+      label: 'Trauma Exit Door',
+      requiredKey: 'key-icu',
+      requiredKeyName: 'ICU Master Key',
+    },
+  ],
+  3: [
+    {
+      id: 's3-note-1',
+      type: 'note',
+      x: 575,
+      y: 134,
+      label: 'Quarantine Order',
+      title: 'WING 04 QUARANTINE ORDER',
+      body: 'All isolation cells are sealed. Do not open Cell 4B without security clearance. The Isolation Key is stored inside the Biohazard Cabinet.',
+    },
+    {
+      id: 's3-cabinet-1',
+      type: 'cabinet',
+      x: 1005,
+      y: 543,
+      w: 90,
+      h: 46,
+      label: 'Biohazard Cabinet',
+      reward: { id: 'key-iso', name: 'Isolation Key', kind: 'key', icon: '🔑' },
+    },
+    {
+      id: 's3-battery-1',
+      type: 'battery',
+      x: 160,
+      y: 520,
+      label: 'Lithium Battery',
+    },
+    {
+      id: 's3-switch-1',
+      type: 'switch',
+      x: 408,
+      y: 280,
+      label: 'Decontamination Switch',
+      light: { x: 600, y: 520, radius: 220, color: '94, 234, 212' },
+    },
+    {
+      id: 's3-panel-1',
+      type: 'panel',
+      x: 610,
+      y: 565,
+      label: 'Wing 04 Breaker Panel',
+    },
+    {
+      id: 's3-door-1',
+      type: 'lockedDoor',
+      x: 1138,
+      y: 300,
+      w: 18,
+      h: 120,
+      label: 'Containment Airlock',
+      requiredKey: 'key-iso',
+      requiredKeyName: 'Isolation Key',
+    },
+  ],
+};
+
+class InteractiveManager {
+  /**
+   * @param {number} levelId
+   * @param {import('./environment').HospitalEnvironment} environment
+   */
+  constructor(levelId, environment) {
+    this.levelId = levelId;
+    this.environment = environment;
+    this.items = (SECTOR_INTERACTABLES[levelId] || SECTOR_INTERACTABLES[1]).map(
+      (item) => ({
+        ...item,
+        collected: false,
+        searched: false,
+        isOn: false,
+        unlocked: false,
+        powered: false,
+      })
+    );
+
+    this.inventory = []; // { id, name, kind, icon, count, title?, body? }
+    this.nearest = null;
+    this.toastText = '';
+    this.toastTimer = 0;
+
+    // Register locked doors as solid walls until unlocked
+    this.syncLockedDoors();
+  }
+
+  syncLockedDoors() {
+    this.environment.solids = this.environment.solids.filter(
+      (s) => s.kind !== 'lockedDoor'
+    );
+    for (const item of this.items) {
+      if (item.type === 'lockedDoor' && !item.unlocked) {
+        this.environment.solids.push({
+          x: item.x,
+          y: item.y,
+          w: item.w,
+          h: item.h,
+          kind: 'lockedDoor',
+          label: item.label,
+        });
+      }
+    }
+  }
+
+  addToInventory(entry) {
+    const existing = this.inventory.find((i) => i.id === entry.id);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      this.inventory.push({ ...entry, count: 1 });
+    }
+  }
+
+  hasItem(id) {
+    return this.inventory.some((i) => i.id === id && i.count > 0);
+  }
+
+  consumeBattery() {
+    const idx = this.inventory.findIndex((i) => i.kind === 'battery' && i.count > 0);
+    if (idx === -1) return false;
+    this.inventory[idx].count -= 1;
+    if (this.inventory[idx].count <= 0) {
+      this.inventory.splice(idx, 1);
+    }
+    return true;
+  }
+
+  showToast(message) {
+    this.toastText = message;
+    this.toastTimer = 2.6;
+  }
+
+  getItemCenter(item) {
+    if (item.w && item.h) {
+      return { x: item.x + item.w / 2, y: item.y + item.h / 2 };
+    }
+    return { x: item.x, y: item.y };
+  }
+
+  update(dt, player) {
+    if (this.toastTimer > 0) {
+      this.toastTimer = Math.max(0, this.toastTimer - dt);
+    }
+
+    let best = null;
+    let bestDist = 74;
+
+    for (const item of this.items) {
+      if (item.collected) continue;
+      if (item.type === 'lockedDoor' && item.unlocked) continue;
+
+      const c = this.getItemCenter(item);
+      const dist = Math.hypot(player.x - c.x, player.y - c.y);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = item;
+      }
+    }
+
+    this.nearest = best;
+  }
+
+  getPromptText() {
+    const item = this.nearest;
+    if (!item) return '';
+
+    switch (item.type) {
+      case 'key':
+        return `[E] Pick up ${item.label}`;
+      case 'battery':
+        return `[E] Pick up ${item.label}`;
+      case 'note':
+        return `[E] Read ${item.label}`;
+      case 'cabinet':
+        return item.searched
+          ? `${item.label} (Empty)`
+          : `[E] Search ${item.label}`;
+      case 'switch':
+        return `[E] Toggle ${item.label} (${item.isOn ? 'ON' : 'OFF'})`;
+      case 'panel':
+        return item.powered
+          ? `${item.label} (POWERED)`
+          : `[E] Activate ${item.label}`;
+      case 'lockedDoor':
+        return this.hasItem(item.requiredKey)
+          ? `[E] Unlock ${item.label}`
+          : `LOCKED — Needs ${item.requiredKeyName}`;
+      default:
+        return `[E] Interact`;
+    }
+  }
+
+  /**
+   * Execute interaction with the nearest object.
+   * @param {{ onOpenNote?: (title: string, body: string) => void }} callbacks
+   */
+  interact(callbacks = {}) {
+    const item = this.nearest;
+    if (!item) return;
+
+    switch (item.type) {
+      case 'battery': {
+        item.collected = true;
+        this.addToInventory({
+          id: 'item-battery',
+          name: 'Battery',
+          kind: 'battery',
+          icon: '🔋',
+        });
+        this.showToast('Collected Lithium Battery (Press R to recharge)');
+        break;
+      }
+      case 'key': {
+        item.collected = true;
+        this.addToInventory({
+          id: item.id,
+          name: item.label,
+          kind: 'key',
+          icon: '🔑',
+        });
+        this.showToast(`Collected ${item.label}`);
+        break;
+      }
+      case 'note': {
+        this.addToInventory({
+          id: item.id,
+          name: item.label,
+          kind: 'note',
+          icon: '📄',
+          title: item.title,
+          body: item.body,
+        });
+        if (callbacks.onOpenNote) {
+          callbacks.onOpenNote(item.title, item.body);
+        }
+        break;
+      }
+      case 'cabinet': {
+        if (item.searched) {
+          this.showToast(`${item.label} is already empty.`);
+          return;
+        }
+        item.searched = true;
+        if (item.reward) {
+          this.addToInventory(item.reward);
+          this.showToast(`Found ${item.reward.name} inside ${item.label}!`);
+        } else {
+          this.showToast(`${item.label} was empty.`);
+        }
+        break;
+      }
+      case 'switch': {
+        item.isOn = !item.isOn;
+        this.showToast(`${item.label}: ${item.isOn ? 'ON' : 'OFF'}`);
+        break;
+      }
+      case 'panel': {
+        if (!item.powered) {
+          item.powered = true;
+          this.showToast(`${item.label} activated — Auxiliary power restored!`);
+        } else {
+          this.showToast(`${item.label} is already online.`);
+        }
+        break;
+      }
+      case 'lockedDoor': {
+        if (this.hasItem(item.requiredKey)) {
+          item.unlocked = true;
+          this.syncLockedDoors();
+          this.showToast(`Unlocked ${item.label}!`);
+        } else {
+          this.showToast(`Locked! Requires ${item.requiredKeyName}.`);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  render(ctx, elapsedTime) {
+    // Render active switch lights first
+    for (const item of this.items) {
+      if (item.type === 'switch' && item.isOn && item.light) {
+        const g = ctx.createRadialGradient(
+          item.light.x,
+          item.light.y,
+          10,
+          item.light.x,
+          item.light.y,
+          item.light.radius
+        );
+        g.addColorStop(0, `rgba(${item.light.color}, 0.24)`);
+        g.addColorStop(1, `rgba(${item.light.color}, 0)`);
+        ctx.fillStyle = g;
+        ctx.fillRect(
+          item.light.x - item.light.radius,
+          item.light.y - item.light.radius,
+          item.light.radius * 2,
+          item.light.radius * 2
+        );
+      }
+    }
+
+    // Render interactive objects
+    for (const item of this.items) {
+      if (item.collected) continue;
+      if (item.type === 'lockedDoor' && item.unlocked) continue;
+
+      const pulse = 0.65 + 0.35 * Math.sin(elapsedTime * 4);
+      ctx.save();
+
+      switch (item.type) {
+        case 'battery': {
+          ctx.fillStyle = '#0f172a';
+          ctx.strokeStyle = `rgba(94, 234, 212, ${pulse.toFixed(2)})`;
+          ctx.lineWidth = 1.6;
+          ctx.fillRect(item.x - 8, item.y - 12, 16, 24);
+          ctx.strokeRect(item.x - 8, item.y - 12, 16, 24);
+          ctx.fillStyle = '#5eead4';
+          ctx.fillRect(item.x - 4, item.y - 15, 8, 3);
+          ctx.fillRect(item.x - 5, item.y - 5, 10, 10);
+          break;
+        }
+        case 'note': {
+          ctx.fillStyle = '#e2e8f0';
+          ctx.strokeStyle = `rgba(94, 234, 212, ${pulse.toFixed(2)})`;
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(item.x - 10, item.y - 12, 20, 24);
+          ctx.strokeRect(item.x - 10, item.y - 12, 20, 24);
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(item.x - 6, item.y - 6, 12, 2);
+          ctx.fillRect(item.x - 6, item.y - 1, 10, 2);
+          ctx.fillRect(item.x - 6, item.y + 4, 12, 2);
+          break;
+        }
+        case 'switch': {
+          ctx.fillStyle = '#1e293b';
+          ctx.strokeStyle = item.isOn ? '#5eead4' : '#94a3b8';
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(item.x - 8, item.y - 8, 16, 16);
+          ctx.strokeRect(item.x - 8, item.y - 8, 16, 16);
+          ctx.fillStyle = item.isOn ? '#5eead4' : '#ef4444';
+          ctx.beginPath();
+          ctx.arc(item.x, item.y, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        }
+        case 'panel': {
+          ctx.fillStyle = '#162028';
+          ctx.strokeStyle = item.powered ? '#5eead4' : '#f59e0b';
+          ctx.lineWidth = 2;
+          ctx.fillRect(item.x - 18, item.y - 14, 36, 28);
+          ctx.strokeRect(item.x - 18, item.y - 14, 36, 28);
+          ctx.fillStyle = item.powered ? '#5eead4' : '#ef4444';
+          ctx.fillRect(item.x - 8, item.y - 4, 6, 6);
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(item.x + 2, item.y - 4, 6, 6);
+          break;
+        }
+        case 'cabinet': {
+          if (!item.searched) {
+            ctx.strokeStyle = `rgba(94, 234, 212, ${(pulse * 0.8).toFixed(2)})`;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(item.x - 2, item.y - 2, item.w + 4, item.h + 4);
+          }
+          break;
+        }
+        case 'lockedDoor': {
+          ctx.fillStyle = '#291215';
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2;
+          ctx.fillRect(item.x, item.y, item.w, item.h);
+          ctx.strokeRect(item.x, item.y, item.w, item.h);
+          break;
+        }
+        default:
+          break;
+      }
+      ctx.restore();
+    }
+
+    // Floating [E] prompt above nearest object
+    if (this.nearest) {
+      const c = this.getItemCenter(this.nearest);
+      const text = this.getPromptText();
+      ctx.save();
+      ctx.font = '600 12px "Share Tech Mono", monospace';
+      const padX = 10;
+      const boxW = ctx.measureText(text).width + padX * 2;
+      const boxX = Math.max(56, Math.min(1224 - boxW, c.x - boxW / 2));
+      const boxY = Math.max(54, c.y - 42);
+
+      ctx.fillStyle = 'rgba(5, 10, 14, 0.9)';
+      ctx.strokeStyle = 'rgba(94, 234, 212, 0.65)';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(boxX, boxY, boxW, 24);
+      ctx.strokeRect(boxX, boxY, boxW, 24);
+
+      ctx.fillStyle = '#e2e8e4';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, boxX + boxW / 2, boxY + 16);
+      ctx.restore();
+    }
+  }
+}
+
+window.InteractiveManager = InteractiveManager;

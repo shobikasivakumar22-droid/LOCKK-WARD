@@ -863,3 +863,120 @@ body::before {
     animation: none;
   }
 }
+
+/* ==========================================================================
+   Phase 08: Gameplay Inventory HUD & Note Reader Modal
+   ========================================================================== */
+
+.gameplay-hud {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 12px;
+  background: rgba(6, 11, 14, 0.84);
+  border: 1px solid var(--border-steel);
+  border-radius: 4px;
+  backdrop-filter: blur(4px);
+}
+
+.battery-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.battery-track {
+  width: 78px;
+  height: 8px;
+  background: rgba(15, 23, 27, 0.95);
+  border: 1px solid var(--border-clinical);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.battery-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--accent-sterile);
+  transition: width 0.15s linear, background-color 0.25s ease;
+}
+
+.battery-fill.is-low {
+  background: var(--accent-crimson-bright);
+}
+
+.inventory-slots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.empty-inv {
+  font-size: 0.68rem;
+  opacity: 0.6;
+}
+
+.inv-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  background: rgba(13, 22, 26, 0.92);
+  border: 1px solid var(--border-clinical);
+  border-radius: 3px;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.inv-item:hover {
+  border-color: var(--accent-sterile);
+  background: rgba(20, 36, 42, 0.98);
+}
+
+.note-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(2, 4, 6, 0.82);
+  backdrop-filter: blur(4px);
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+.note-card {
+  width: min(460px, 92%);
+  background: #0a1014;
+  border: 1px solid var(--border-clinical);
+  border-radius: 5px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.9);
+}
+
+.note-title {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  letter-spacing: 0.1em;
+  color: var(--text-primary);
+}
+
+.note-body {
+  font-size: 0.88rem;
+  line-height: 1.65;
+  color: #cbd5e1;
+}

@@ -49,6 +49,32 @@
         <!-- Glass & CRT inner shadow overlay -->
         <div class="viewport-glass" aria-hidden="true"></div>
 
+        <!-- Gameplay Inventory & Battery HUD -->
+        <div id="gameplay-hud" class="gameplay-hud is-hidden" aria-label="Inventory and Battery">
+          <div class="battery-pill">
+            <span class="mono-label">TORCH</span>
+            <div class="battery-track">
+              <div id="battery-fill" class="battery-fill"></div>
+            </div>
+            <span id="battery-percent" class="mono-label">100%</span>
+          </div>
+          <div id="inventory-slots" class="inventory-slots" aria-label="Collected Items">
+            <span class="mono-label empty-inv">INVENTORY EMPTY</span>
+          </div>
+        </div>
+
+        <!-- Clinical Note Reader Modal -->
+        <div id="note-modal" class="note-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="note-modal-title">
+          <div class="note-card">
+            <p class="eyebrow mono-label">RECOVERED DOCUMENT</p>
+            <h3 id="note-modal-title" class="note-title">DOCUMENT</h3>
+            <p id="note-modal-body" class="note-body"></p>
+            <button id="btn-close-note" type="button" class="menu-btn compact">
+              <span class="menu-btn-label">Close [E / ESC]</span>
+            </button>
+          </div>
+        </div>
+
         <!-- Animated Loading Screen -->
         <section id="loading-screen" class="loading-screen" aria-label="Loading Screen" aria-live="polite">
           <div class="loading-card">
@@ -402,13 +428,14 @@
     <!-- Bottom telemetry footer -->
     <footer class="ward-footer">
       <span id="hud-status" class="mono-label">STATE: INITIALIZING</span>
-      <span class="mono-label">PHASE 07 &bull; HOSPITAL ENVIRONMENT</span>
+      <span class="mono-label">PHASE 08 &bull; INTERACTIONS &amp; INVENTORY</span>
     </footer>
   </div>
 
   <script src="engine.js"></script>
   <script src="player.js"></script>
   <script src="environment.js"></script>
+  <script src="interactions.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@
 const { Collision, Scene, GameEngine } = window.LockedWardEngine;
 const Player = window.Player;
 const HospitalEnvironment = window.HospitalEnvironment;
+const InteractiveManager = window.InteractiveManager;
 
 const APP_CONFIG = {
   STORAGE_KEY: 'lockedWardSettings_v1',
@@ -258,6 +259,7 @@ class WardGameplayScene extends Scene {
     this.levelId = 1;
     this.level = LEVELS[1];
     this.environment = new HospitalEnvironment(1);
+    this.interactives = new InteractiveManager(1, this.environment);
     this.particles = createDustParticles(36, 1280, 720);
 
     this.player = new Player({
@@ -267,6 +269,8 @@ class WardGameplayScene extends Scene {
       speed: 230,
     });
 
+    this.battery = 100;
+    this.noteOpen = false;
     this.showDebug = false;
     this.bannerTimer = 0;
     this.inExitZone = false;
@@ -276,18 +280,60 @@ class WardGameplayScene extends Scene {
     this.levelId = data.levelId || this.app.selectedLevel || 1;
     this.level = LEVELS[this.levelId] || LEVELS[1];
     this.environment = new HospitalEnvironment(this.levelId);
+    this.interactives = new InteractiveManager(this.levelId, this.environment);
 
     this.player.reset(this.level.spawn.x, this.level.spawn.y);
     this.player.flashlightOn = true;
+    this.battery = 100;
+    this.noteOpen = false;
     this.bannerTimer = 3.0;
     this.inExitZone = false;
 
+    this.app.closeNoteModal();
+    this.app.renderInventory(this.interactives, (item) => this.handleInventoryClick(item));
+    this.app.updateBatteryUI(this.battery);
     this.app.updateHudStatus(this.player.flashlightOn);
+  }
+
+  handleInventoryClick(item) {
+    if (item.kind === 'battery') {
+      this.useBattery();
+    } else if (item.kind === 'note' && item.title) {
+      this.noteOpen = true;
+      this.app.openNoteModal(item.title, item.body, () => {
+        this.noteOpen = false;
+      });
+    } else if (item.kind === 'key') {
+      this.interactives.showToast(`${item.name}: Use at matching locked door [E].`);
+    }
+  }
+
+  useBattery() {
+    if (this.battery >= 99) {
+      this.interactives.showToast('Flashlight battery is already full.');
+      return;
+    }
+    if (this.interactives.consumeBattery()) {
+      this.battery = Math.min(100, this.battery + 45);
+      this.interactives.showToast('Recharged flashlight (+45% battery).');
+      this.app.updateBatteryUI(this.battery);
+      this.app.renderInventory(this.interactives, (item) => this.handleInventoryClick(item));
+    } else {
+      this.interactives.showToast('No spare batteries in inventory.');
+    }
   }
 
   update(dt, engine) {
     if (this.bannerTimer > 0) {
       this.bannerTimer = Math.max(0, this.bannerTimer - dt);
+    }
+
+    if (this.noteOpen) {
+      if (engine.input.justPressed('escape') || engine.input.justPressed('e')) {
+        this.noteOpen = false;
+        this.app.closeNoteModal();
+      }
+      return;
     }
 
     if (engine.input.justPressed('escape')) {
@@ -296,8 +342,26 @@ class WardGameplayScene extends Scene {
     }
 
     if (engine.input.justPressed('f')) {
-      this.player.flashlightOn = !this.player.flashlightOn;
-      this.app.updateHudStatus(this.player.flashlightOn);
+      if (this.battery > 0) {
+        this.player.flashlightOn = !this.player.flashlightOn;
+        this.app.updateHudStatus(this.player.flashlightOn);
+      }
+    }
+
+    if (engine.input.justPressed('r')) {
+      this.useBattery();
+    }
+
+    if (engine.input.justPressed('e')) {
+      this.interactives.interact({
+        onOpenNote: (title, body) => {
+          this.noteOpen = true;
+          this.app.openNoteModal(title, body, () => {
+            this.noteOpen = false;
+          });
+        },
+      });
+      this.app.renderInventory(this.interactives, (item) => this.handleInventoryClick(item));
     }
 
     if (engine.input.justPressed('g')) {
@@ -305,6 +369,18 @@ class WardGameplayScene extends Scene {
     }
 
     this.player.update(dt, engine, this.environment.solids);
+    this.interactives.update(dt, this.player);
+
+    // Battery drain while flashlight is on
+    if (this.player.flashlightOn) {
+      this.battery = Math.max(0, this.battery - 1.6 * dt);
+      if (this.battery <= 0) {
+        this.player.flashlightOn = false;
+        this.interactives.showToast('Flashlight battery depleted! Press R to recharge.');
+        this.app.updateHudStatus(false);
+      }
+      this.app.updateBatteryUI(this.battery);
+    }
 
     this.inExitZone = Collision.circleIntersectsRect(
       this.player,
@@ -346,10 +422,13 @@ class WardGameplayScene extends Scene {
     ctx.fillText('EXIT', ez.x + ez.w / 2, ez.y + ez.h / 2 + 4);
     ctx.restore();
 
-    // 3. 2D Hospital Survivor Player Character
+    // 3. Interactive objects, switches, locked doors & prompts
+    this.interactives.render(ctx, t);
+
+    // 4. 2D Hospital Survivor Player Character
     this.player.render(ctx);
 
-    // 4. Localized flickering hospital lighting pools
+    // 5. Localized flickering hospital lighting pools
     this.environment.renderLighting(ctx, t, this.app.settings.flicker);
 
     // 5. Darkness & directional flashlight cone
@@ -423,11 +502,21 @@ class WardGameplayScene extends Scene {
       ctx.restore();
     }
 
-    // 9. Engine Controls & Debug Telemetry (toggle with G)
+    // 9. Interaction Toast & Controls
+    if (this.interactives.toastTimer > 0 && this.interactives.toastText) {
+      const alpha = Math.min(1, this.interactives.toastTimer / 0.5);
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = `rgba(94, 234, 212, ${alpha.toFixed(3)})`;
+      ctx.font = '600 13px "Share Tech Mono", monospace';
+      ctx.fillText(this.interactives.toastText, w / 2, 74);
+      ctx.restore();
+    }
+
     ctx.save();
     ctx.font = '400 12px "Share Tech Mono", monospace';
     ctx.fillStyle = 'rgba(216, 222, 233, 0.55)';
-    ctx.fillText('WASD/ARROWS: MOVE | MOUSE: AIM | F: FLASHLIGHT | G: DEBUG', 64, h - 64);
+    ctx.fillText('WASD: MOVE | E: INTERACT | R: BATTERY | F: TORCH | G: DEBUG', 64, h - 76);
 
     if (this.showDebug) {
       ctx.fillStyle = 'rgba(94, 234, 212, 0.9)';
@@ -480,6 +569,15 @@ class LockedWardApp {
     this.levelFeedback = document.getElementById('level-feedback');
     this.ambientScanlines = document.getElementById('ambient-scanlines');
     this.ambientGrain = document.getElementById('ambient-grain');
+    this.gameplayHud = document.getElementById('gameplay-hud');
+    this.inventorySlots = document.getElementById('inventory-slots');
+    this.batteryFill = document.getElementById('battery-fill');
+    this.batteryPercent = document.getElementById('battery-percent');
+    this.noteModal = document.getElementById('note-modal');
+    this.noteModalTitle = document.getElementById('note-modal-title');
+    this.noteModalBody = document.getElementById('note-modal-body');
+    this.closeNoteBtn = document.getElementById('btn-close-note');
+    this._onCloseNoteCallback = null;
   }
 
   init() {
@@ -551,6 +649,7 @@ class LockedWardApp {
     if (playBtn) playBtn.addEventListener('click', () => this.startGame());
     if (launchLevelBtn) launchLevelBtn.addEventListener('click', () => this.startGame());
     if (this.hudMenuBtn) this.hudMenuBtn.addEventListener('click', () => this.returnToMenu());
+    if (this.closeNoteBtn) this.closeNoteBtn.addEventListener('click', () => this.closeNoteModal());
 
     document.querySelectorAll('[data-target]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -664,17 +763,71 @@ class LockedWardApp {
       this.state = 'ACTIVE';
       if (this.titleOverlay) this.titleOverlay.classList.add('is-hidden');
       if (this.hudMenuBtn) this.hudMenuBtn.classList.remove('is-hidden');
+      if (this.gameplayHud) this.gameplayHud.classList.remove('is-hidden');
       this.engine.scenes.switchTo('ward', { levelId: this.selectedLevel });
     });
   }
 
   returnToMenu() {
     this.state = 'TITLE';
+    this.closeNoteModal();
     if (this.titleOverlay) this.titleOverlay.classList.remove('is-hidden');
     if (this.hudMenuBtn) this.hudMenuBtn.classList.add('is-hidden');
+    if (this.gameplayHud) this.gameplayHud.classList.add('is-hidden');
     this.showScreen('main');
     this.engine.scenes.switchTo('menuBackdrop');
     this.updateHudStatus(true);
+  }
+
+  updateBatteryUI(percent) {
+    const pct = Math.max(0, Math.min(100, Math.round(percent)));
+    if (this.batteryFill) {
+      this.batteryFill.style.width = `${pct}%`;
+      this.batteryFill.classList.toggle('is-low', pct <= 25);
+    }
+    if (this.batteryPercent) {
+      this.batteryPercent.textContent = `${pct}%`;
+    }
+  }
+
+  renderInventory(interactives, onItemClick) {
+    if (!this.inventorySlots) return;
+    this.inventorySlots.innerHTML = '';
+
+    if (!interactives.inventory.length) {
+      const empty = document.createElement('span');
+      empty.className = 'mono-label empty-inv';
+      empty.textContent = 'INVENTORY EMPTY';
+      this.inventorySlots.appendChild(empty);
+      return;
+    }
+
+    for (const item of interactives.inventory) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'inv-item';
+      btn.textContent = item.count > 1
+        ? `${item.icon} ${item.name} x${item.count}`
+        : `${item.icon} ${item.name}`;
+      btn.addEventListener('click', () => onItemClick(item));
+      this.inventorySlots.appendChild(btn);
+    }
+  }
+
+  openNoteModal(title, body, onClose) {
+    this._onCloseNoteCallback = onClose || null;
+    if (this.noteModalTitle) this.noteModalTitle.textContent = title;
+    if (this.noteModalBody) this.noteModalBody.textContent = body;
+    if (this.noteModal) this.noteModal.classList.remove('is-hidden');
+  }
+
+  closeNoteModal() {
+    if (this.noteModal) this.noteModal.classList.add('is-hidden');
+    if (this._onCloseNoteCallback) {
+      const cb = this._onCloseNoteCallback;
+      this._onCloseNoteCallback = null;
+      cb();
+    }
   }
 
   updateLevelSelectionUI() {
