@@ -12,6 +12,7 @@ const HospitalEnvironment = window.HospitalEnvironment;
 const InteractiveManager = window.InteractiveManager;
 const AtmosphereRenderer = window.AtmosphereRenderer;
 const AudioManager = window.AudioManager;
+const EnemyManager = window.EnemyManager;
 
 const APP_CONFIG = {
   STORAGE_KEY: 'lockedWardSettings_v1',
@@ -262,6 +263,7 @@ class WardGameplayScene extends Scene {
     this.level = LEVELS[1];
     this.environment = new HospitalEnvironment(1);
     this.interactives = new InteractiveManager(1, this.environment);
+    this.enemies = new EnemyManager(1);
     this.atmosphere = new AtmosphereRenderer(1280, 720);
     this.particles = createDustParticles(36, 1280, 720);
 
@@ -297,6 +299,8 @@ class WardGameplayScene extends Scene {
     this.level = LEVELS[this.levelId] || LEVELS[1];
     this.environment = new HospitalEnvironment(this.levelId);
     this.interactives = new InteractiveManager(this.levelId, this.environment);
+    this.enemies = new EnemyManager(this.levelId);
+    this.anyEnemyAlert = false;
 
     this.player.reset(this.level.spawn.x, this.level.spawn.y);
     this.player.flashlightOn = true;
@@ -583,19 +587,22 @@ class WardGameplayScene extends Scene {
         this.damageCooldown <= 0 &&
         Math.hypot(this.player.x - hz.x, this.player.y - hz.y) < this.player.radius + hz.radius
       ) {
-        this.health = Math.max(0, this.health - 18);
-        this.damageCooldown = 1.0;
-        this.damageFlash = 0.45;
-        this.app.updateHealthUI(this.health);
-        this.app.audio.playAlarm();
-        this.interactives.showToast(`⚠ HIT BY ${hz.label} (-18 HP)`);
-        if (this.health <= 0) {
-          this.interactives.showToast('CRITICAL FAILURE — RESTARTING SECTOR...');
-          setTimeout(() => this.enter({ levelId: this.levelId }), 900);
-          return;
-        }
+        this.applyPlayerDamage(18, hz.label);
       }
     }
+
+    // Update non-graphic enemy encounters
+    this.anyEnemyAlert = this.enemies.update(dt, this.player, this.environment.solids, {
+      onAlert: (enemy) => {
+        this.app.audio.playAlarm();
+        this.interactives.showToast(`⚠ ${enemy.name.toUpperCase()} DETECTED YOU! (F: STEALTH)`);
+      },
+      onHit: (enemy) => {
+        if (this.damageCooldown <= 0) {
+          this.applyPlayerDamage(22, enemy.name);
+        }
+      },
+    });
 
     // Battery drain while flashlight is on
     if (this.player.flashlightOn) {
@@ -654,6 +661,19 @@ class WardGameplayScene extends Scene {
       if (p.y < 0) p.y = engine.height;
       if (p.x < 0) p.x = engine.width;
       if (p.x > engine.width) p.x = 0;
+    }
+  }
+
+  applyPlayerDamage(amount, sourceLabel) {
+    this.health = Math.max(0, this.health - amount);
+    this.damageCooldown = 1.1;
+    this.damageFlash = 0.45;
+    this.app.updateHealthUI(this.health);
+    this.app.audio.playAlarm();
+    this.interactives.showToast(`⚠ HIT BY ${sourceLabel.toUpperCase()} (-${amount} HP)`);
+    if (this.health <= 0) {
+      this.interactives.showToast('CRITICAL FAILURE — RESTARTING SECTOR...');
+      setTimeout(() => this.enter({ levelId: this.levelId }), 900);
     }
   }
 
@@ -751,8 +771,9 @@ class WardGameplayScene extends Scene {
     // 3. Interactive objects, switches, locked doors & prompts
     this.interactives.render(ctx, t);
 
-    // 3b. Moving environmental hazards (electric arcs & toxic vents)
+    // 3b. Moving environmental hazards & non-graphic enemies
     this.renderHazards(ctx, t);
+    this.enemies.render(ctx, t, this.player.flashlightOn);
 
     // 4. 2D Hospital Survivor Player Character
     this.player.render(ctx);
