@@ -1359,3 +1359,105 @@ body::before {
 .screen-fade.is-fading {
   opacity: 1;
 }
+
+/* ==========================================================================
+   Phase 19: Code Keypad, Switch Sequence & Generator Startup Puzzles
+   ========================================================================== */
+
+.keypad-card {
+  width: min(360px, 92%);
+  text-align: center;
+}
+
+.keypad-display {
+  padding: 10px 14px;
+  font-size: 1.35rem;
+  letter-spacing: 0.35em;
+  background: #040709;
+  border: 1px solid var(--border-clinical);
+  border-radius: 4px;
+  color: var(--accent-sterile);
+}
+
+.keypad-display.is-error,
+.puzzle-feedback.is-error {
+  color: #f87171;
+  border-color: #ef4444;
+}
+
+.keypad-display.is-success,
+.puzzle-feedback.is-success {
+  color: #4ade80;
+  border-color: #22c55e;
+}
+
+.puzzle-feedback {
+  font-size: 0.72rem;
+  min-height: 1.2em;
+}
+
+.keypad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.keypad-btn,
+.seq-btn {
+  padding: 12px 8px;
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  background: rgba(14, 22, 27, 0.95);
+  border: 1px solid var(--border-steel);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+}
+
+.keypad-btn:hover,
+.seq-btn:hover {
+  border-color: var(--accent-sterile);
+  background: rgba(20, 35, 42, 0.95);
+}
+
+.keypad-btn--alt {
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.keypad-btn--ok {
+  color: var(--accent-sterile);
+  border-color: var(--border-clinical);
+}
+
+.seq-btn.is-on {
+  border-color: #22c55e;
+  background: rgba(20, 50, 35, 0.92);
+  color: #86efac;
+}
+
+.seq-btn.is-error {
+  border-color: #ef4444;
+  background: rgba(65, 18, 18, 0.92);
+}
+
+.gen-rpm-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b 0%, var(--accent-sterile) 100%);
+  transition: width 0.25s ease;
+}
+
+.gen-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.gen-step-btn.is-done {
+  border-color: #22c55e;
+  color: #86efac;
+}

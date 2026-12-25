@@ -114,6 +114,80 @@
           </div>
         </div>
 
+        <!-- Code Panel Keypad Modal -->
+        <div id="keypad-modal" class="note-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="keypad-title">
+          <div class="note-card keypad-card">
+            <p class="eyebrow mono-label">SECURITY KEYPAD</p>
+            <h3 id="keypad-title" class="note-title">ENTER ACCESS CODE</h3>
+            <p id="keypad-hint" class="puzzle-desc">Check recovered notes for the 4-digit code.</p>
+            <div id="keypad-display" class="keypad-display mono-label">----</div>
+            <div id="keypad-feedback" class="mono-label puzzle-feedback">AWAITING INPUT</div>
+            <div class="keypad-grid">
+              <button type="button" class="keypad-btn" data-key="1">1</button>
+              <button type="button" class="keypad-btn" data-key="2">2</button>
+              <button type="button" class="keypad-btn" data-key="3">3</button>
+              <button type="button" class="keypad-btn" data-key="4">4</button>
+              <button type="button" class="keypad-btn" data-key="5">5</button>
+              <button type="button" class="keypad-btn" data-key="6">6</button>
+              <button type="button" class="keypad-btn" data-key="7">7</button>
+              <button type="button" class="keypad-btn" data-key="8">8</button>
+              <button type="button" class="keypad-btn" data-key="9">9</button>
+              <button type="button" class="keypad-btn keypad-btn--alt" data-key="CLR">CLR</button>
+              <button type="button" class="keypad-btn" data-key="0">0</button>
+              <button type="button" class="keypad-btn keypad-btn--ok" data-key="OK">OK</button>
+            </div>
+            <div class="panel-actions">
+              <button id="btn-close-keypad" type="button" class="menu-btn compact">
+                <span class="menu-btn-label">Close [ESC]</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Electrical Switch Sequence Modal -->
+        <div id="sequence-modal" class="note-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="sequence-title">
+          <div class="note-card puzzle-card">
+            <p class="eyebrow mono-label">PHASE SYNCHRONIZER</p>
+            <h3 id="sequence-title" class="note-title">SWITCH SEQUENCE</h3>
+            <p id="sequence-hint" class="puzzle-desc">Activate switches in exact order: <strong>1 &rarr; 3 &rarr; 2 &rarr; 4</strong></p>
+            <div id="sequence-feedback" class="mono-label puzzle-feedback">STEP 0 / 4</div>
+            <div class="breaker-grid">
+              <button type="button" class="seq-btn" data-seq="1">SW-1</button>
+              <button type="button" class="seq-btn" data-seq="2">SW-2</button>
+              <button type="button" class="seq-btn" data-seq="3">SW-3</button>
+              <button type="button" class="seq-btn" data-seq="4">SW-4</button>
+            </div>
+            <div class="panel-actions">
+              <button id="btn-close-sequence" type="button" class="menu-btn compact">
+                <span class="menu-btn-label">Close [ESC]</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Generator Activation Modal -->
+        <div id="generator-modal" class="note-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="gen-title">
+          <div class="note-card puzzle-card">
+            <p class="eyebrow mono-label">AUXILIARY TURBINE</p>
+            <h3 id="gen-title" class="note-title">GENERATOR STARTUP</h3>
+            <p class="puzzle-desc">Execute startup sequence in order: <strong>PRIME FUEL &rarr; ENGAGE COOLANT &rarr; IGNITE</strong></p>
+            <div class="battery-track puzzle-track">
+              <div id="gen-rpm-fill" class="gen-rpm-fill"></div>
+            </div>
+            <div id="gen-feedback" class="mono-label puzzle-feedback">0 / 3600 RPM</div>
+            <div class="gen-steps">
+              <button type="button" class="menu-btn compact gen-step-btn" data-gen="1">1. Prime Fuel</button>
+              <button type="button" class="menu-btn compact gen-step-btn" data-gen="2">2. Engage Coolant</button>
+              <button type="button" class="menu-btn compact gen-step-btn" data-gen="3">3. Ignite Turbine</button>
+            </div>
+            <div class="panel-actions">
+              <button id="btn-close-gen" type="button" class="menu-btn compact">
+                <span class="menu-btn-label">Close [ESC]</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- Power Breaker Puzzle Modal -->
         <div id="power-puzzle-modal" class="note-modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="puzzle-title">
           <div class="note-card puzzle-card">
@@ -664,7 +738,7 @@
     <!-- Bottom telemetry footer -->
     <footer class="ward-footer">
       <span id="hud-status" class="mono-label">STATE: INITIALIZING</span>
-      <span class="mono-label">PHASE 18 &bull; ENEMIES &amp; HAZARDS</span>
+      <span class="mono-label">PHASE 19 &bull; INTERACTIVE PUZZLES</span>
     </footer>
   </div>
 

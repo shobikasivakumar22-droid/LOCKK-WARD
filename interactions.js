@@ -15,7 +15,17 @@ const SECTOR_INTERACTABLES = {
       y: 142,
       label: 'Reception Note',
       title: 'TRIAGE SHIFT LOG — 02:40 AM',
-      body: 'Main power collapsed across Wing 01. To restore electricity and open the Powered Airlock: (1) Find the Main Fuse in Emergency Bay A, (2) Flip the Corridor Light Switch, and (3) Align the breakers at the Security Post Electrical Panel.',
+      body: 'Main power collapsed across Wing 01. To restore electricity and open the Powered Airlock: (1) Find the Main Fuse in Emergency Bay A, (2) Flip the Corridor Light Switch, and (3) Align the breakers at the Security Post Electrical Panel. Security Keypad Code: 1968.',
+    },
+    {
+      id: 's1-keypad-1',
+      type: 'codePanel',
+      x: 980,
+      y: 250,
+      label: 'Records Keypad',
+      code: '1968',
+      hint: 'St. Jude founding year (see Reception Note: 1968).',
+      reward: { id: 'item-battery', name: 'Battery', kind: 'battery', icon: '🔋' },
     },
     {
       id: 's1-fuse-1',
@@ -77,7 +87,17 @@ const SECTOR_INTERACTABLES = {
       y: 328,
       label: 'Patient Chart 301',
       title: 'PATIENT WARD 301 — SECURITY LOG',
-      body: 'Live electrical cables and toxic vents are active in the central hall. Grab the Ward 301-A Key in Ward 301-B, unlock Ward 301-A for the Copper Relay & Storage Key, then unlock Equipment Storage for the Backup Capacitor and Breaker Panel.',
+      body: 'Live electrical cables and toxic vents are active in the central hall. Grab the Ward 301-A Key in Ward 301-B, unlock Ward 301-A for the Copper Relay & Storage Key, then unlock Equipment Storage for the Backup Capacitor and Breaker Panel. Med-Supply Keypad: 3014.',
+    },
+    {
+      id: 's2-keypad-1',
+      type: 'codePanel',
+      x: 740,
+      y: 328,
+      label: 'Nurses Keypad',
+      code: '3014',
+      hint: 'Check Patient Chart 301 (Code: 3014).',
+      reward: { id: 'item-medkit', name: 'Medical Kit', kind: 'medkit', icon: '🩹' },
     },
     {
       id: 's2-key-301a',
@@ -303,6 +323,15 @@ const SECTOR_INTERACTABLES = {
       light: { x: 1040, y: 360, radius: 250, color: '56, 189, 248' },
     },
     {
+      id: 's3-seq-1',
+      type: 'sequencePanel',
+      x: 595,
+      y: 590,
+      label: 'Life Support Sequencer',
+      sequence: [1, 3, 2, 4],
+      reward: { id: 'item-medkit', name: 'Medical Kit', kind: 'medkit', icon: '🩹' },
+    },
+    {
       id: 's3-panel-1',
       type: 'panel',
       x: 1040,
@@ -435,6 +464,15 @@ const SECTOR_INTERACTABLES = {
       h: 54,
       label: 'Hazmat Locker',
       reward: { id: 'item-medkit', name: 'Medical Kit', kind: 'medkit', icon: '🩹' },
+    },
+    {
+      id: 's4-seq-1',
+      type: 'sequencePanel',
+      x: 1015,
+      y: 215,
+      label: 'Reactor Phase Sequencer',
+      sequence: [2, 4, 1, 3],
+      reward: { id: 'item-battery', name: 'Battery', kind: 'battery', icon: '🔋' },
     },
     {
       id: 's4-panel-1',
@@ -577,6 +615,14 @@ const SECTOR_INTERACTABLES = {
       label: 'Grid Security Door',
       requiredKey: 'key-grid-5',
       requiredKeyName: 'Chief Engineer Keycard',
+    },
+    {
+      id: 's5-gen-1',
+      type: 'generator',
+      x: 1010,
+      y: 205,
+      label: 'Auxiliary Generator',
+      reward: { id: 'item-battery', name: 'Battery', kind: 'battery', icon: '🔋' },
     },
     {
       id: 's5-panel-1',
@@ -789,6 +835,12 @@ class InteractiveManager {
         return this.hasPanelRequirements(item)
           ? `[E] Open ${item.label}`
           : `NEEDS ${item.requiredComponentName}`;
+      case 'codePanel':
+        return item.powered ? `${item.label} (UNLOCKED)` : `[E] Enter Code (${item.label})`;
+      case 'sequencePanel':
+        return item.powered ? `${item.label} (SYNCED)` : `[E] Align Sequence (${item.label})`;
+      case 'generator':
+        return item.powered ? `${item.label} (RUNNING)` : `[E] Start ${item.label}`;
       case 'poweredDoor':
         return this.powerRestored
           ? `${item.label} (OPEN)`
@@ -916,6 +968,30 @@ class InteractiveManager {
         if (callbacks.onOpenPowerPuzzle) {
           callbacks.onOpenPowerPuzzle(item);
         }
+        break;
+      }
+      case 'codePanel': {
+        if (item.powered) {
+          this.showToast(`${item.label} already unlocked.`);
+          return;
+        }
+        if (callbacks.onOpenCodePanel) callbacks.onOpenCodePanel(item);
+        break;
+      }
+      case 'sequencePanel': {
+        if (item.powered) {
+          this.showToast(`${item.label} already synchronized.`);
+          return;
+        }
+        if (callbacks.onOpenSequencePanel) callbacks.onOpenSequencePanel(item);
+        break;
+      }
+      case 'generator': {
+        if (item.powered) {
+          this.showToast(`${item.label} is already running.`);
+          return;
+        }
+        if (callbacks.onOpenGenerator) callbacks.onOpenGenerator(item);
         break;
       }
       case 'poweredDoor': {
@@ -1053,6 +1129,21 @@ class InteractiveManager {
           ctx.beginPath();
           ctx.arc(item.x, item.y, 3.5, 0, Math.PI * 2);
           ctx.fill();
+          break;
+        }
+        case 'codePanel':
+        case 'sequencePanel':
+        case 'generator': {
+          ctx.fillStyle = '#111922';
+          ctx.strokeStyle = item.powered ? '#22c55e' : '#38bdf8';
+          ctx.lineWidth = 2;
+          ctx.fillRect(item.x - 14, item.y - 12, 28, 24);
+          ctx.strokeRect(item.x - 14, item.y - 12, 28, 24);
+          ctx.fillStyle = item.powered ? '#4ade80' : '#38bdf8';
+          ctx.font = '700 11px "Share Tech Mono", monospace';
+          ctx.textAlign = 'center';
+          const tag = item.type === 'codePanel' ? 'PIN' : item.type === 'sequencePanel' ? 'SEQ' : 'GEN';
+          ctx.fillText(tag, item.x, item.y + 4);
           break;
         }
         case 'panel': {

@@ -283,6 +283,7 @@ class WardGameplayScene extends Scene {
     this.hazards = [];
     this.noteOpen = false;
     this.puzzleOpen = false;
+    this.extraPuzzleOpen = false;
     this.pauseOpen = false;
     this.inventoryOpen = false;
     this.levelCompleteOpen = false;
@@ -313,6 +314,7 @@ class WardGameplayScene extends Scene {
     this.hazards = (this.environment.data.hazards || []).map((h) => ({ ...h }));
     this.noteOpen = false;
     this.puzzleOpen = false;
+    this.extraPuzzleOpen = false;
     this.pauseOpen = false;
     this.inventoryOpen = false;
     this.levelCompleteOpen = false;
@@ -324,6 +326,7 @@ class WardGameplayScene extends Scene {
     this.app.engine.paused = false;
     this.app.closeNoteModal();
     this.app.closePowerPuzzle();
+    this.app.closeExtraPuzzles();
     this.app.closePauseModal();
     this.app.closeInventoryModal();
     this.app.closeLevelCompleteModal();
@@ -465,6 +468,14 @@ class WardGameplayScene extends Scene {
       return;
     }
 
+    if (this.extraPuzzleOpen) {
+      if (engine.input.justPressed('escape')) {
+        this.extraPuzzleOpen = false;
+        this.app.closeExtraPuzzles();
+      }
+      return;
+    }
+
     if (engine.input.justPressed('escape') || engine.input.justPressed('p')) {
       this.togglePause(true);
       return;
@@ -532,6 +543,57 @@ class WardGameplayScene extends Scene {
             },
             this.levelId >= 2,
             panel.timedSeconds || 0
+          );
+        },
+        onOpenCodePanel: (item) => {
+          this.extraPuzzleOpen = true;
+          this.app.openKeypadPuzzle(
+            item,
+            () => {
+              this.extraPuzzleOpen = false;
+              item.powered = true;
+              if (item.reward) this.interactives.addToInventory(item.reward);
+              this.score += 300;
+              this.interactives.showToast(`${item.label} Unlocked! (+300 Score)`);
+              this.syncAllHud();
+            },
+            () => {
+              this.extraPuzzleOpen = false;
+            }
+          );
+        },
+        onOpenSequencePanel: (item) => {
+          this.extraPuzzleOpen = true;
+          this.app.openSequencePuzzle(
+            item,
+            () => {
+              this.extraPuzzleOpen = false;
+              item.powered = true;
+              if (item.reward) this.interactives.addToInventory(item.reward);
+              this.score += 350;
+              this.interactives.showToast(`${item.label} Synchronized! (+350 Score)`);
+              this.syncAllHud();
+            },
+            () => {
+              this.extraPuzzleOpen = false;
+            }
+          );
+        },
+        onOpenGenerator: (item) => {
+          this.extraPuzzleOpen = true;
+          this.app.openGeneratorPuzzle(
+            item,
+            () => {
+              this.extraPuzzleOpen = false;
+              item.powered = true;
+              if (item.reward) this.interactives.addToInventory(item.reward);
+              this.score += 400;
+              this.interactives.showToast(`${item.label} Running at 3600 RPM! (+400 Score)`);
+              this.syncAllHud();
+            },
+            () => {
+              this.extraPuzzleOpen = false;
+            }
           );
         },
       });
@@ -1318,6 +1380,7 @@ class LockedWardApp {
     this.closeInventoryModal();
     this.closeLevelCompleteModal();
     this.closeVictoryModal();
+    this.closeExtraPuzzles();
     if (this.tutorialBanner) this.tutorialBanner.classList.add('is-hidden');
     if (this.titleOverlay) this.titleOverlay.classList.remove('is-hidden');
     if (this.hudMenuBtn) this.hudMenuBtn.classList.add('is-hidden');
@@ -1457,6 +1520,211 @@ class LockedWardApp {
 
   closeVictoryModal() {
     if (this.victoryModal) this.victoryModal.classList.add('is-hidden');
+  }
+
+  closeExtraPuzzles() {
+    ['keypad-modal', 'sequence-modal', 'generator-modal'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('is-hidden');
+    });
+  }
+
+  openKeypadPuzzle(item, onSolve, onClose) {
+    const modal = document.getElementById('keypad-modal');
+    const display = document.getElementById('keypad-display');
+    const hintEl = document.getElementById('keypad-hint');
+    const feedback = document.getElementById('keypad-feedback');
+    const closeBtn = document.getElementById('btn-close-keypad');
+    if (!modal || !display) return;
+
+    let entered = '';
+    if (hintEl) hintEl.textContent = item.hint || 'Enter 4-digit access code.';
+    display.textContent = '----';
+    display.classList.remove('is-error', 'is-success');
+    if (feedback) {
+      feedback.textContent = 'AWAITING INPUT';
+      feedback.classList.remove('is-error', 'is-success');
+    }
+
+    const updateDisp = () => {
+      display.textContent = entered.padEnd(4, '-');
+    };
+
+    modal.querySelectorAll('.keypad-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const k = btn.getAttribute('data-key');
+        this.audio.playSwitch();
+        if (k === 'CLR') {
+          entered = '';
+          updateDisp();
+          return;
+        }
+        if (k === 'OK') {
+          if (entered === item.code) {
+            display.classList.add('is-success');
+            if (feedback) {
+              feedback.textContent = 'ACCESS GRANTED';
+              feedback.classList.add('is-success');
+            }
+            this.audio.playDoor();
+            setTimeout(() => {
+              modal.classList.add('is-hidden');
+              if (onSolve) onSolve();
+            }, 350);
+          } else {
+            this.audio.playAlarm();
+            display.classList.add('is-error');
+            if (feedback) {
+              feedback.textContent = 'INVALID CODE — TRY AGAIN';
+              feedback.classList.add('is-error');
+            }
+            entered = '';
+            setTimeout(() => {
+              display.classList.remove('is-error');
+              updateDisp();
+            }, 450);
+          }
+          return;
+        }
+        if (entered.length < 4) {
+          entered += k;
+          updateDisp();
+        }
+      };
+    });
+
+    if (closeBtn) {
+      closeBtn.onclick = () => {
+        modal.classList.add('is-hidden');
+        if (onClose) onClose();
+      };
+    }
+    modal.classList.remove('is-hidden');
+  }
+
+  openSequencePuzzle(item, onSolve, onClose) {
+    const modal = document.getElementById('sequence-modal');
+    const hint = document.getElementById('sequence-hint');
+    const feedback = document.getElementById('sequence-feedback');
+    const closeBtn = document.getElementById('btn-close-sequence');
+    if (!modal) return;
+
+    const seq = item.sequence || [1, 3, 2, 4];
+    let step = 0;
+
+    if (hint) hint.innerHTML = `Activate switches in exact order: <strong>${seq.join(' &rarr; ')}</strong>`;
+    if (feedback) {
+      feedback.textContent = `STEP 0 / ${seq.length}`;
+      feedback.classList.remove('is-error', 'is-success');
+    }
+
+    const btns = modal.querySelectorAll('.seq-btn');
+    btns.forEach((b) => b.classList.remove('is-on', 'is-error'));
+
+    btns.forEach((btn) => {
+      btn.onclick = () => {
+        const val = Number(btn.getAttribute('data-seq'));
+        if (val === seq[step]) {
+          this.audio.playSwitch();
+          btn.classList.add('is-on');
+          step += 1;
+          if (feedback) feedback.textContent = `STEP ${step} / ${seq.length}`;
+          if (step >= seq.length) {
+            if (feedback) {
+              feedback.textContent = 'PHASE SYNCHRONIZED';
+              feedback.classList.add('is-success');
+            }
+            this.audio.playPickup();
+            setTimeout(() => {
+              modal.classList.add('is-hidden');
+              if (onSolve) onSolve();
+            }, 350);
+          }
+        } else {
+          this.audio.playAlarm();
+          btn.classList.add('is-error');
+          if (feedback) {
+            feedback.textContent = 'WRONG ORDER — SEQUENCE RESET';
+            feedback.classList.add('is-error');
+          }
+          step = 0;
+          setTimeout(() => {
+            btns.forEach((b) => b.classList.remove('is-on', 'is-error'));
+            if (feedback) {
+              feedback.textContent = `STEP 0 / ${seq.length}`;
+              feedback.classList.remove('is-error');
+            }
+          }, 450);
+        }
+      };
+    });
+
+    if (closeBtn) {
+      closeBtn.onclick = () => {
+        modal.classList.add('is-hidden');
+        if (onClose) onClose();
+      };
+    }
+    modal.classList.remove('is-hidden');
+  }
+
+  openGeneratorPuzzle(item, onSolve, onClose) {
+    const modal = document.getElementById('generator-modal');
+    const rpmFill = document.getElementById('gen-rpm-fill');
+    const feedback = document.getElementById('gen-feedback');
+    const closeBtn = document.getElementById('btn-close-gen');
+    if (!modal) return;
+
+    let step = 0;
+    const btns = modal.querySelectorAll('.gen-step-btn');
+    btns.forEach((b) => b.classList.remove('is-done'));
+    if (rpmFill) rpmFill.style.width = '0%';
+    if (feedback) {
+      feedback.textContent = '0 / 3600 RPM';
+      feedback.classList.remove('is-error', 'is-success');
+    }
+
+    btns.forEach((btn) => {
+      btn.onclick = () => {
+        const val = Number(btn.getAttribute('data-gen'));
+        if (val === step + 1) {
+          step += 1;
+          btn.classList.add('is-done');
+          const rpm = step * 1200;
+          if (rpmFill) rpmFill.style.width = `${(step / 3) * 100}%`;
+          if (feedback) feedback.textContent = `${rpm} / 3600 RPM`;
+          this.audio.playSwitch();
+          if (step >= 3) {
+            if (feedback) {
+              feedback.textContent = 'TURBINE ONLINE — 3600 RPM';
+              feedback.classList.add('is-success');
+            }
+            this.audio.playGenerator();
+            setTimeout(() => {
+              modal.classList.add('is-hidden');
+              if (onSolve) onSolve();
+            }, 450);
+          }
+        } else {
+          this.audio.playAlarm();
+          step = 0;
+          btns.forEach((b) => b.classList.remove('is-done'));
+          if (rpmFill) rpmFill.style.width = '0%';
+          if (feedback) {
+            feedback.textContent = 'SEQUENCE FAULT — RESET';
+            feedback.classList.add('is-error');
+          }
+        }
+      };
+    });
+
+    if (closeBtn) {
+      closeBtn.onclick = () => {
+        modal.classList.add('is-hidden');
+        if (onClose) onClose();
+      };
+    }
+    modal.classList.remove('is-hidden');
   }
 
   updatePowerUI(percent) {
