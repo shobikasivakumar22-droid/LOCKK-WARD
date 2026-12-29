@@ -1,6 +1,7 @@
 (() => {
   const LockedWard = (window.LockedWard = window.LockedWard || {});
-  const { CollisionSystem } = LockedWard;
+  const { CONFIG, CollisionSystem } = LockedWard;
+  const { SCORE_VALUES } = CONFIG;
 
   /**
    * Rotates an angle toward a target angle along the shortest arc.
@@ -45,9 +46,13 @@
 
       this.maxHealth = 100;
       this.health = 100;
+      this.damageTaken = 0;
       this.invulnTimer = 0;
       this.damageFlashTimer = 0;
       this.isDead = false;
+
+      this.score = 0;
+      this.batteryDrainScale = options.batteryDrainScale ?? 1;
 
       this.facingAngle = 0;
       this.moveAngle = 0;
@@ -108,7 +113,7 @@
       }
 
       if (this.flashlightOn && this.battery > 0) {
-        this.battery = Math.max(0, this.battery - 1.15 * dt);
+        this.battery = Math.max(0, this.battery - 1.15 * this.batteryDrainScale * dt);
       }
 
       // Sprint stamina management with exhaustion hysteresis
@@ -235,8 +240,9 @@
         if (Math.hypot(this.x - key.x, this.y - key.y) <= 28) {
           key.collected = true;
           this.keysCollected.add(key.id);
+          this.addScore(SCORE_VALUES.KEY_PICKUP);
           this._spawnRipple(key.x, key.y, key.color);
-          this._showToast(`ACQUIRED: ${key.name}`);
+          this._showToast(`ACQUIRED: ${key.name} (+${SCORE_VALUES.KEY_PICKUP})`);
           this._checkAuxPowerUnlock(environment);
         }
       }
@@ -250,8 +256,9 @@
           bat.collected = true;
           this.batteriesCollected += 1;
           this.battery = Math.min(this.maxBattery, this.battery + bat.charge);
+          this.addScore(SCORE_VALUES.BATTERY_PICKUP);
           this._spawnRipple(bat.x, bat.y, '#84cc16');
-          this._showToast(`BATTERY COLLECTED (+${bat.charge}% FLASHLIGHT)`, 2.6);
+          this._showToast(`BATTERY COLLECTED (+${bat.charge}% BAT, +${SCORE_VALUES.BATTERY_PICKUP})`, 2.6);
         }
       }
     }
@@ -263,8 +270,9 @@
         if (Math.hypot(this.x - obj.x, this.y - obj.y) <= 28) {
           obj.collected = true;
           this.hiddenCollected.add(obj.id);
+          this.addScore(SCORE_VALUES.HIDDEN_PICKUP);
           this._spawnRipple(obj.x, obj.y, obj.color);
-          this._showToast(`HIDDEN SAMPLE FOUND: ${obj.name} (${this.hiddenCollected.size}/${environment.hiddenObjects.length})`);
+          this._showToast(`HIDDEN SAMPLE: ${obj.name} (${this.hiddenCollected.size}/${environment.hiddenObjects.length}) +${SCORE_VALUES.HIDDEN_PICKUP}`);
         }
       }
     }
@@ -425,11 +433,13 @@
             this.inspectedIds.add(item.id);
             this.battery = this.maxBattery;
             environment.darknessAlpha = Math.max(0.66, (environment.darknessAlpha ?? 0.88) - 0.18);
+            this.addScore(SCORE_VALUES.GENERATOR_IGNITE);
             this._spawnRipple(item.x, item.y, '#22d3ee');
           }
           this._showToast(item.message, 4.0);
           return;
         }
+        const firstInspect = !this.inspectedIds.has(item.id);
         if (item.type === 'medkit' && !item.inspected) {
           this.health = Math.min(this.maxHealth, this.health + 45);
           this.stamina = this.maxStamina;
@@ -437,6 +447,9 @@
           this._spawnRipple(item.x, item.y, '#84cc16');
         } else {
           this._spawnRipple(item.x, item.y, item.color || '#00f5b8');
+        }
+        if (firstInspect) {
+          this.addScore(SCORE_VALUES.INSPECT_CLUE);
         }
         item.inspected = true;
         this.inspectedIds.add(item.id);
@@ -456,6 +469,7 @@
       if (sw.anyOrder) {
         sw.active = true;
         this.switchesActivated += 1;
+        this.addScore(SCORE_VALUES.SWITCH_ACTIVATE);
         this._spawnRipple(sw.x, sw.y, '#00f5b8');
         if (this.switchesActivated === environment.switches.length) {
           const nextMsg =
@@ -474,6 +488,7 @@
       if (sw.order === expectedOrder) {
         sw.active = true;
         this.switchesActivated += 1;
+        this.addScore(SCORE_VALUES.SWITCH_ACTIVATE);
         this._spawnRipple(sw.x, sw.y, '#00f5b8');
 
         if (this.switchesActivated === environment.switches.length) {
@@ -485,6 +500,7 @@
             theaterDoor.openAngle = -0.95;
             theaterDoor.angle = theaterDoor.openAngle;
             this.doorsUnlocked += 1;
+            this.addScore(SCORE_VALUES.DOOR_UNLOCK);
           }
           this._showToast('ALL BIO-RELAYS ONLINE — SURGICAL THEATER UNLOCKED!', 4.2);
         } else {
@@ -510,8 +526,9 @@
           door.openAngle = door.orientation === 'h' ? -0.95 : 0.95;
           door.angle = door.openAngle;
           this.doorsUnlocked += 1;
+          this.addScore(SCORE_VALUES.DOOR_UNLOCK);
           this._spawnRipple(door.x, door.y, '#fbbf24');
-          this._showToast(`DOOR UNLOCKED WITH ${door.requiredKeyName}`, 3.0);
+          this._showToast(`DOOR UNLOCKED WITH ${door.requiredKeyName} (+${SCORE_VALUES.DOOR_UNLOCK})`, 3.0);
           return;
         }
 
@@ -556,6 +573,7 @@
           controlDoor.openAngle = 0.95;
           controlDoor.angle = controlDoor.openAngle;
           this.doorsUnlocked += 1;
+          this.addScore(SCORE_VALUES.DOOR_UNLOCK);
         }
         this._showToast('AUX POWER RESTORED — CONTROL VAULT (S-CENTER) UNLOCKED!', 4.2);
       }
@@ -581,6 +599,7 @@
       item.inspected = true;
       this.inspectedIds.add(item.id);
       this.keysCollected.add('generator-powered');
+      this.addScore(SCORE_VALUES.GENERATOR_IGNITE);
 
       const exitDoor = environment.doors.find((d) => d.id === 'door-basement-exit');
       if (exitDoor && exitDoor.state === 'locked') {
@@ -588,6 +607,7 @@
         exitDoor.openAngle = 1.0;
         exitDoor.angle = exitDoor.openAngle;
         this.doorsUnlocked += 1;
+        this.addScore(SCORE_VALUES.DOOR_UNLOCK);
       }
 
       // Boost hazard speeds slightly during overload sprint
@@ -597,6 +617,19 @@
 
       this._spawnRipple(item.x, item.y, '#00f5b8');
       this._showToast(item.message, 4.5);
+    }
+
+    _applyDamage(amount, label) {
+      this.health = Math.max(0, this.health - amount);
+      this.damageTaken += amount;
+      this.score = Math.max(0, this.score - SCORE_VALUES.DAMAGE_PENALTY);
+      this.invulnTimer = 1.15;
+      this.damageFlashTimer = 0.44;
+      this.alertText = `${label} (-${amount} HP)`;
+      this.alertTimer = 1.3;
+      if (this.health === 0) {
+        this.isDead = true;
+      }
     }
 
     _checkShockZones(environment, elapsedTime) {
@@ -611,14 +644,7 @@
         const dx = this.x - closestX;
         const dy = this.y - closestY;
         if (dx * dx + dy * dy < this.radius * this.radius && this.invulnTimer <= 0) {
-          this.health = Math.max(0, this.health - zone.damage);
-          this.invulnTimer = 1.05;
-          this.damageFlashTimer = 0.42;
-          this.alertText = `ELECTRICAL SHOCK (-${zone.damage} HP)`;
-          this.alertTimer = 1.2;
-          if (this.health === 0) {
-            this.isDead = true;
-          }
+          this._applyDamage(zone.damage, 'ELECTRICAL SHOCK');
           break;
         }
       }
@@ -635,18 +661,18 @@
           const dist = Math.hypot(dx, dy) || 1;
           this.vx = (dx / dist) * 260;
           this.vy = (dy / dist) * 260;
-          this.health = Math.max(0, this.health - hazard.damage);
-          this.invulnTimer = 1.25;
-          this.damageFlashTimer = 0.45;
-          this.alertText = `${hazard.label} HIT (-${hazard.damage} HP)`;
-          this.alertTimer = 1.3;
-
-          if (this.health === 0) {
-            this.isDead = true;
-          }
+          this._applyDamage(hazard.damage, `${hazard.label} HIT`);
           break;
         }
       }
+    }
+
+    /**
+     * Adds points to the player's current level score.
+     * @param {number} points
+     */
+    addScore(points) {
+      this.score = Math.max(0, this.score + points);
     }
 
     _spawnRipple(x, y, color = '#00f5b8') {

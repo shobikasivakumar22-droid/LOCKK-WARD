@@ -199,6 +199,25 @@ body {
   box-shadow: 0 0 12px rgba(251, 191, 36, 0.4);
 }
 
+.hud-timer.is-elapsed {
+  border-color: rgba(0, 245, 184, 0.45);
+  background: rgba(8, 22, 22, 0.85);
+  color: #b7ebd4;
+  box-shadow: 0 0 10px rgba(0, 245, 184, 0.22);
+}
+
+.hud-score {
+  padding: 0.18rem 0.55rem;
+  border-radius: 3px;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: rgba(8, 18, 26, 0.85);
+  color: #bae6fd;
+  font-family: var(--font-display);
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .hud-timer.is-critical {
   border-color: var(--neon-crimson);
   background: rgba(56, 10, 18, 0.92);
@@ -544,6 +563,16 @@ body {
   font-weight: 700;
   color: var(--neon-cyan);
   text-shadow: 0 0 10px var(--neon-cyan-soft);
+}
+
+.stat-value--rank {
+  color: #fde68a;
+  text-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
+}
+
+.level-pill.is-cleared::after {
+  content: " ✓";
+  color: var(--neon-cyan);
 }
 
 .btn-icon {

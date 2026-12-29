@@ -22,7 +22,8 @@
           <span id="hud-status" class="hud-status">ABANDONED ENTRANCE</span>
         </div>
         <div class="hud-right">
-          <span id="hud-timer" class="hud-timer hidden" title="Overload Countdown">00:45</span>
+          <span id="hud-score" class="hud-score" title="Level Score">SCORE 0</span>
+          <span id="hud-timer" class="hud-timer hidden" title="Level Timer">00:00</span>
           <div class="hud-keys" aria-label="Collected Keys">
             <span id="key-badge-1" class="key-badge key-badge--cyan">LAB CARD</span>
             <span id="key-badge-2" class="key-badge key-badge--gold">EXIT KEY</span>
@@ -295,20 +296,20 @@
           </p>
           <div class="complete-stats">
             <div class="stat-box">
+              <span class="stat-label">LEVEL SCORE</span>
+              <span id="stat-score" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">SURVIVAL RANK</span>
+              <span id="stat-rank" class="stat-value stat-value--rank">A</span>
+            </div>
+            <div class="stat-box">
               <span class="stat-label">CLEAR TIME</span>
               <span id="stat-time" class="stat-value">00:00</span>
             </div>
             <div class="stat-box">
-              <span class="stat-label">KEYS FOUND</span>
-              <span id="stat-keys" class="stat-value">2 / 2</span>
-            </div>
-            <div class="stat-box">
-              <span class="stat-label">DOORS UNLOCKED</span>
-              <span id="stat-doors" class="stat-value">2</span>
-            </div>
-            <div class="stat-box">
-              <span class="stat-label">CLUES INSPECTED</span>
-              <span id="stat-clues" class="stat-value">0 / 4</span>
+              <span id="stat-keys-label" class="stat-label">CAMPAIGN TOTAL</span>
+              <span id="stat-campaign" class="stat-value">0</span>
             </div>
           </div>
           <div class="actions">

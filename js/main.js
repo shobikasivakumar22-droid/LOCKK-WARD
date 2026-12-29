@@ -26,6 +26,28 @@
     }
   }
 
+  function loadProgress() {
+    try {
+      const raw = window.localStorage.getItem(CONFIG.PROGRESS_KEY);
+      if (!raw) return { cleared: {}, bestScores: {} };
+      const parsed = JSON.parse(raw);
+      return {
+        cleared: parsed.cleared || {},
+        bestScores: parsed.bestScores || {},
+      };
+    } catch {
+      return { cleared: {}, bestScores: {} };
+    }
+  }
+
+  function saveProgress(progress) {
+    try {
+      window.localStorage.setItem(CONFIG.PROGRESS_KEY, JSON.stringify(progress));
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+  }
+
   function formatTime(seconds) {
     const total = Math.max(0, Math.floor(seconds));
     const mins = String(Math.floor(total / 60)).padStart(2, '0');
@@ -43,6 +65,7 @@
     const hud = document.getElementById('hud');
     const hudLevelTag = document.getElementById('hud-level-tag');
     const hudStatus = document.getElementById('hud-status');
+    const hudScore = document.getElementById('hud-score');
     const hudTimer = document.getElementById('hud-timer');
     const hudFps = document.getElementById('hud-fps');
     const hudHealthFill = document.getElementById('hud-health-fill');
@@ -69,10 +92,10 @@
     const gameOverEyebrow = document.getElementById('gameover-eyebrow');
     const gameOverTitle = document.getElementById('gameover-title');
     const gameOverSubtitle = document.getElementById('gameover-subtitle');
+    const statScore = document.getElementById('stat-score');
+    const statRank = document.getElementById('stat-rank');
     const statTime = document.getElementById('stat-time');
-    const statKeys = document.getElementById('stat-keys');
-    const statDoors = document.getElementById('stat-doors');
-    const statClues = document.getElementById('stat-clues');
+    const statCampaign = document.getElementById('stat-campaign');
 
     const levelPills = document.querySelectorAll('[data-level]');
     const playButton = document.getElementById('btn-play');
@@ -121,7 +144,18 @@
     let keypadCode = '';
     let completedLevel = 1;
     let settings = loadSettings();
+    let progress = loadProgress();
     let activeRoomName = 'ABANDONED ENTRANCE';
+
+    const syncProgressPills = () => {
+      levelPills.forEach((pill) => {
+        const lvl = pill.getAttribute('data-level');
+        const cleared = Boolean(lvl && progress.cleared[lvl]);
+        pill.classList.toggle('is-cleared', cleared);
+        const best = lvl ? progress.bestScores[lvl] : 0;
+        pill.title = best ? `Best Score: ${best}` : 'Not cleared yet';
+      });
+    };
 
     const renderKeypadDisplay = () => {
       if (!keypadDisplay) return;
@@ -264,7 +298,12 @@
         hudStaminaFill.style.width = `${Math.round(stamina)}%`;
         hudStaminaFill.classList.toggle('is-exhausted', exhausted);
       },
-      onProgressUpdate: ({ objective, tutorial, timer, keys, toast }) => {
+      onScoreUpdate: (levelScore) => {
+        if (hudScore) {
+          hudScore.textContent = `SCORE ${levelScore}`;
+        }
+      },
+      onProgressUpdate: ({ objective, tutorial, timer, timerIsCountdown, timerIsCritical, keys, toast }) => {
         if (hudObjective) hudObjective.textContent = objective;
         if (hudTutorial) hudTutorial.textContent = tutorial;
 
@@ -272,8 +311,9 @@
           const hasTimer = typeof timer === 'number';
           hudTimer.classList.toggle('hidden', !hasTimer);
           if (hasTimer) {
-            hudTimer.textContent = formatTime(Math.ceil(timer));
-            hudTimer.classList.toggle('is-critical', timer <= 15);
+            hudTimer.textContent = formatTime(timerIsCountdown ? Math.ceil(timer) : Math.floor(timer));
+            hudTimer.classList.toggle('is-elapsed', !timerIsCountdown);
+            hudTimer.classList.toggle('is-critical', Boolean(timerIsCritical));
           }
         }
 
@@ -298,17 +338,26 @@
       onPuzzleOpen: openPuzzleModal,
       onGameOver: (reason) => {
         const isTimeout = reason === 'timeout';
+        const isSurgeLevel = game.state.level >= 4 && game.state.environment.powerRestored;
         if (gameOverEyebrow) {
           gameOverEyebrow.textContent = isTimeout
-            ? 'BASEMENT OVERLOAD // TIMER EXPIRED'
+            ? isSurgeLevel
+              ? 'BASEMENT OVERLOAD // TIMER EXPIRED'
+              : 'SECTOR LOCKDOWN // TIME EXPIRED'
             : 'VITAL SIGNS LOST // FLATLINE';
         }
         if (gameOverTitle) {
-          gameOverTitle.textContent = isTimeout ? 'CORE MELTDOWN' : 'CAUGHT IN THE DARK';
+          gameOverTitle.textContent = isTimeout
+            ? isSurgeLevel
+              ? 'CORE MELTDOWN'
+              : 'LOCKDOWN SEALED'
+            : 'CAUGHT IN THE DARK';
         }
         if (gameOverSubtitle) {
           gameOverSubtitle.textContent = isTimeout
-            ? 'The backup turbine overloaded before you reached the Powered Exit Lift. Sprint east immediately after ignition!'
+            ? isSurgeLevel
+              ? 'The power surge collapsed before you reached the exit. Sprint east immediately after restoring power!'
+              : 'Emergency containment shutters sealed the sector before you could escape. Move faster next attempt!'
             : 'The corridors claimed another survivor. Time your movements around patrolling stalkers and voltage arcs.';
         }
       },
@@ -364,14 +413,16 @@
                 : 'Next: Level 2';
         }
 
+        const lvlKey = String(summary.level);
+        progress.cleared[lvlKey] = true;
+        progress.bestScores[lvlKey] = Math.max(progress.bestScores[lvlKey] || 0, summary.totalScore);
+        saveProgress(progress);
+        syncProgressPills();
+
+        if (statScore) statScore.textContent = String(summary.totalScore);
+        if (statRank) statRank.textContent = summary.rank;
         if (statTime) statTime.textContent = formatTime(summary.playTime);
-        if (statKeys) {
-          statKeys.textContent = isLevel3
-            ? `${game.state.player.hiddenCollected.size} / ${game.state.environment.hiddenObjects.length}`
-            : `${summary.keysFound} / ${summary.totalKeys}`;
-        }
-        if (statDoors) statDoors.textContent = String(summary.doorsUnlocked);
-        if (statClues) statClues.textContent = `${summary.cluesInspected} / ${summary.totalClues}`;
+        if (statCampaign) statCampaign.textContent = String(summary.campaignScore);
       },
       onFpsUpdate: (fps) => {
         if (hudFps) {
@@ -554,6 +605,7 @@
     );
 
     applySettings(settings);
+    syncProgressPills();
     game.init();
   }
 

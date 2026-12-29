@@ -1,6 +1,7 @@
 (() => {
   const LockedWard = (window.LockedWard = window.LockedWard || {});
   const { CONFIG, GAME_STATES, CollisionSystem, InputHandler, Renderer, Player, createHospitalEnvironment } = LockedWard;
+  const { SCORE_VALUES, LEVEL_RULES } = CONFIG;
 
   /**
    * Core game controller managing initialization, levels, hazards, timing, and rendering.
@@ -21,6 +22,7 @@
       this.fpsAccumulator = 0;
       this.frameCount = 0;
       this.selectedLevel = 1;
+      this.campaignScore = 0;
       this.currentRoomName = 'ABANDONED ENTRANCE';
       this.settings = { ...CONFIG.DEFAULT_SETTINGS };
 
@@ -36,14 +38,23 @@
      */
     _createInitialState(level = 1) {
       const environment = createHospitalEnvironment(level);
+      const rules = LEVEL_RULES[level] || LEVEL_RULES[1];
       const wardBounds = environment.outerBounds;
       this.currentRoomName = environment.rooms[0]?.name || 'ABANDONED ENTRANCE';
 
+      if (environment.hazards && rules.hazardScale !== 1) {
+        for (const h of environment.hazards) {
+          h.speed *= rules.hazardScale;
+        }
+      }
+
       return {
         level,
+        rules,
         mode: GAME_STATES.TITLE,
         elapsedTime: 0,
         playTime: 0,
+        timeRemaining: rules.timeLimit,
         lampIntensity: 1,
         flickerEnabled: this.settings.flicker,
         flashlightIntensity: this.settings.flashlightIntensity,
@@ -53,6 +64,7 @@
           x: environment.spawn.x,
           y: environment.spawn.y,
           radius: 13,
+          batteryDrainScale: rules.batteryDrain,
         }),
         aimTarget: {
           x: environment.spawn.x + 220,
@@ -113,12 +125,16 @@
         this.selectedLevel = level;
         this.state = this._createInitialState(level);
       }
+      if (this.state.mode === GAME_STATES.TITLE) {
+        this.campaignScore = 0;
+      }
       this.state.mode = GAME_STATES.PLAYING;
       this.hooks.onStateChange?.(this.state.mode);
       this.hooks.onLevelChange?.(this.state.level, this.state.environment.levelName);
       this.hooks.onStaminaUpdate?.(this.state.player.stamina, this.state.player.exhausted);
       this.hooks.onHealthUpdate?.(this.state.player.health);
       this.hooks.onBatteryUpdate?.(this.state.player.battery, this.state.player.flashlightOn);
+      this.hooks.onScoreUpdate?.(this.state.player.score, this.campaignScore);
       this._syncCurrentRoom(true);
       this._emitProgress();
     }
@@ -154,12 +170,14 @@
 
     reset() {
       this.input.reset();
+      this.campaignScore = 0;
       this.state = this._createInitialState(this.selectedLevel);
       this.hooks.onStateChange?.(this.state.mode);
       this.hooks.onRoomChange?.(this.currentRoomName);
       this.hooks.onStaminaUpdate?.(this.state.player.stamina, false);
       this.hooks.onHealthUpdate?.(this.state.player.health);
       this.hooks.onBatteryUpdate?.(this.state.player.battery, true);
+      this.hooks.onScoreUpdate?.(0, 0);
     }
 
     _tick(timestamp) {
@@ -201,6 +219,10 @@
 
       if (this.state.mode === GAME_STATES.PLAYING) {
         this.state.playTime += dt;
+        if (this.state.timeRemaining !== null) {
+          this.state.timeRemaining = Math.max(0, this.state.timeRemaining - dt);
+        }
+
         this._updateHazards(dt);
         this.state.player.update(
           dt,
@@ -219,6 +241,7 @@
         this.hooks.onStaminaUpdate?.(this.state.player.stamina, this.state.player.exhausted);
         this.hooks.onHealthUpdate?.(this.state.player.health);
         this.hooks.onBatteryUpdate?.(this.state.player.battery, this.state.player.flashlightOn);
+        this.hooks.onScoreUpdate?.(this.state.player.score, this.campaignScore + this.state.player.score);
         this._emitProgress();
         this.input.endFrame();
 
@@ -233,28 +256,25 @@
           });
         }
 
-        const timedOut =
+        const overloadExpired =
           this.state.environment.powerRestored &&
           this.state.environment.overloadTimer !== null &&
           this.state.environment.overloadTimer <= 0;
+        const levelTimeExpired =
+          this.state.timeRemaining !== null && this.state.timeRemaining <= 0;
 
-        if (this.state.player.isDead || timedOut) {
+        if (this.state.player.isDead || overloadExpired || levelTimeExpired) {
           this.state.mode = GAME_STATES.GAME_OVER;
           this.input.reset();
-          this.hooks.onGameOver?.(timedOut ? 'timeout' : 'damage');
+          this.hooks.onGameOver?.(overloadExpired || levelTimeExpired ? 'timeout' : 'damage');
           this.hooks.onStateChange?.(this.state.mode);
         } else if (this.state.player.levelCompleted) {
           this.state.mode = GAME_STATES.LEVEL_COMPLETE;
           this.input.reset();
-          this.hooks.onLevelComplete?.({
-            level: this.state.level,
-            playTime: this.state.playTime,
-            keysFound: this.state.player.keysCollected.size,
-            totalKeys: this.state.environment.keys.length,
-            doorsUnlocked: this.state.player.doorsUnlocked,
-            cluesInspected: this.state.player.inspectedIds.size,
-            totalClues: this.state.environment.interactables.length,
-          });
+          const summary = this._computeLevelSummary();
+          this.campaignScore += summary.totalScore;
+          summary.campaignScore = this.campaignScore;
+          this.hooks.onLevelComplete?.(summary);
           this.hooks.onStateChange?.(this.state.mode);
         }
       }
@@ -298,6 +318,7 @@
       }
 
       environment.puzzleSolved = true;
+      player.addScore(SCORE_VALUES.PUZZLE_SOLVE);
       const consoleItem = environment.interactables.find((i) => i.type === 'puzzle-console');
       if (consoleItem) consoleItem.inspected = true;
 
@@ -312,6 +333,7 @@
           exitDoor.openAngle = 1.0;
           exitDoor.angle = exitDoor.openAngle;
           player.doorsUnlocked += 1;
+          player.addScore(SCORE_VALUES.DOOR_UNLOCK);
         }
 
         for (const h of environment.hazards) {
@@ -330,6 +352,7 @@
         quarantineDoor.openAngle = 0.95;
         quarantineDoor.angle = quarantineDoor.openAngle;
         player.doorsUnlocked += 1;
+        player.addScore(SCORE_VALUES.DOOR_UNLOCK);
       }
 
       player._showToast('QUARANTINE EXIT UNLOCKED — PROCEED TO BIO-LIFT!', 4.2);
@@ -381,8 +404,53 @@
       }
     }
 
+    _computeLevelSummary() {
+      const { level, playTime, player, environment, rules } = this.state;
+      const clearBonus = rules.clearBonus;
+      const healthBonus = Math.round(player.health * 10);
+      const timeBonus = Math.max(0, Math.round((rules.parTime - playTime) * 15));
+      const totalScore = player.score + clearBonus + healthBonus + timeBonus;
+
+      let rank = 'C';
+      if (player.damageTaken === 0 && playTime <= rules.parTime) {
+        rank = 'S';
+      } else if (player.health >= 70 && playTime <= rules.parTime * 1.25) {
+        rank = 'A';
+      } else if (player.health >= 40) {
+        rank = 'B';
+      }
+
+      return {
+        level,
+        playTime,
+        actionScore: player.score,
+        clearBonus,
+        healthBonus,
+        timeBonus,
+        totalScore,
+        rank,
+        keysFound: player.keysCollected.size,
+        totalKeys: environment.keys.length,
+        doorsUnlocked: player.doorsUnlocked,
+        cluesInspected: player.inspectedIds.size,
+        totalClues: environment.interactables.length,
+      };
+    }
+
+    _getActiveTimerInfo() {
+      const { environment, playTime, timeRemaining } = this.state;
+      if (environment.powerRestored && environment.overloadTimer !== null) {
+        return { value: environment.overloadTimer, isCountdown: true, isCritical: environment.overloadTimer <= 15 };
+      }
+      if (timeRemaining !== null) {
+        return { value: timeRemaining, isCountdown: true, isCritical: timeRemaining <= 25 };
+      }
+      return { value: playTime, isCountdown: false, isCritical: false };
+    }
+
     _emitProgress() {
       const { level, player, environment } = this.state;
+      const timerInfo = this._getActiveTimerInfo();
 
       if (level === 5) {
         const hasFuse = player.keysCollected.has('key-fuse-final');
@@ -407,7 +475,9 @@
           level,
           objective,
           tutorial,
-          timer: powered ? environment.overloadTimer : null,
+          timer: timerInfo.value,
+          timerIsCountdown: timerInfo.isCountdown,
+          timerIsCritical: timerInfo.isCritical,
           keys: [
             { label: `PWR ${player.switchesActivated}/2${hasFuse ? '+F' : ''}`, collected: auxReady, variant: 'cyan' },
             { label: 'CHIP', collected: hasChip, variant: 'crimson' },
@@ -438,7 +508,9 @@
           level,
           objective,
           tutorial,
-          timer: powered ? environment.overloadTimer : null,
+          timer: timerInfo.value,
+          timerIsCountdown: timerInfo.isCountdown,
+          timerIsCritical: timerInfo.isCritical,
           keys: [
             { label: `BREAKERS ${player.switchesActivated}/3`, collected: breakersDone, variant: 'cyan' },
             { label: 'FUSE CORE', collected: hasFuse, variant: 'gold' },
@@ -470,6 +542,9 @@
           level,
           objective,
           tutorial,
+          timer: timerInfo.value,
+          timerIsCountdown: timerInfo.isCountdown,
+          timerIsCritical: timerInfo.isCritical,
           keys: [
             { label: `RELAYS ${player.switchesActivated}/3`, collected: switchesDone, variant: 'gold' },
             { label: `SAMPLES ${hiddenCount}/3`, collected: hiddenCount === totalHidden, variant: 'cyan' },
@@ -504,6 +579,9 @@
           level,
           objective,
           tutorial,
+          timer: timerInfo.value,
+          timerIsCountdown: timerInfo.isCountdown,
+          timerIsCritical: timerInfo.isCritical,
           keys: [
             { label: 'SURGICAL', collected: hasSurge, variant: 'cyan' },
             { label: 'WARDEN', collected: hasSec, variant: 'crimson' },
@@ -541,6 +619,9 @@
         level,
         objective,
         tutorial,
+        timer: timerInfo.value,
+        timerIsCountdown: timerInfo.isCountdown,
+        timerIsCritical: timerInfo.isCritical,
         keys: [
           { label: 'LAB CARD', collected: hasLabKey, variant: 'cyan' },
           { label: 'EXIT KEY', collected: hasExitKey, variant: 'gold' },
