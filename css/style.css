@@ -277,6 +277,19 @@ body {
   box-shadow: 0 0 14px rgba(0, 245, 184, 0.28);
 }
 
+.level-pill--final {
+  grid-column: span 2;
+  border-color: rgba(255, 42, 85, 0.36);
+  color: #fda4af;
+}
+
+.level-pill--final.is-selected {
+  color: #fff1f2;
+  border-color: var(--neon-crimson);
+  background: rgba(255, 42, 85, 0.2);
+  box-shadow: 0 0 16px rgba(255, 42, 85, 0.35);
+}
+
 .overlay-card--danger {
   border-color: rgba(255, 42, 85, 0.55);
   box-shadow:

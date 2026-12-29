@@ -91,12 +91,10 @@
     const panelButtons = document.querySelectorAll('[data-panel]');
     const panelBodies = document.querySelectorAll('.panel-body');
 
-    // Level 3 Bio-Analyzer Puzzle Modal
+    // Bio-Analyzer / Override Puzzle Modal
     const puzzleModal = document.getElementById('puzzle-modal');
     const closePuzzleButton = document.getElementById('btn-close-puzzle');
-    const puzzleSampleVial = document.getElementById('puzzle-sample-vial');
-    const puzzleSampleBadge = document.getElementById('puzzle-sample-badge');
-    const puzzleSamplePlasma = document.getElementById('puzzle-sample-plasma');
+    const puzzleSamplesList = document.getElementById('puzzle-samples-list');
     const puzzleCluesLog = document.getElementById('puzzle-clues-log');
     const keypadDisplay = document.getElementById('keypad-display');
     const keypadStatus = document.getElementById('keypad-status');
@@ -139,15 +137,24 @@
       }
     };
 
-    const openPuzzleModal = ({ hiddenCollected, interactables, solved }) => {
+    const openPuzzleModal = ({ hiddenObjects, hiddenCollected, interactables, solved }) => {
       if (isPuzzleOpen) return;
       isPuzzleOpen = true;
       keypadCode = '';
       renderKeypadDisplay();
 
-      puzzleSampleVial?.classList.toggle('is-ready', hiddenCollected.has('hidden-vial'));
-      puzzleSampleBadge?.classList.toggle('is-ready', hiddenCollected.has('hidden-badge'));
-      puzzleSamplePlasma?.classList.toggle('is-ready', hiddenCollected.has('hidden-plasma'));
+      if (puzzleSamplesList) {
+        puzzleSamplesList.innerHTML = '';
+        for (const obj of hiddenObjects || []) {
+          const chip = document.createElement('span');
+          chip.className = 'sample-chip';
+          if (hiddenCollected.has(obj.id)) {
+            chip.classList.add('is-ready');
+          }
+          chip.textContent = obj.name;
+          puzzleSamplesList.appendChild(chip);
+        }
+      }
 
       if (puzzleCluesLog) {
         const discovered = interactables
@@ -156,7 +163,7 @@
         puzzleCluesLog.textContent =
           discovered.length > 0
             ? `DISCOVERED CLUES: ${discovered.join(' · ')}`
-            : 'NO CODE CLUES INSPECTED YET — CHECK PHARMACY, RADIOLOGY & BLOOD BANK.';
+            : 'NO CODE CLUES INSPECTED YET — CHECK ROOM NOTES & TERMINALS.';
       }
 
       if (keypadStatus) {
@@ -300,45 +307,54 @@
       },
       onLevelComplete: (summary) => {
         completedLevel = summary.level;
+        const isLevel5 = summary.level === 5;
         const isLevel4 = summary.level === 4;
         const isLevel3 = summary.level === 3;
         const isLevel2 = summary.level === 2;
 
         if (completeEyebrow) {
-          completeEyebrow.textContent = isLevel4
-            ? 'ALL SECTORS CLEARED // ESCAPE COMPLETE'
-            : isLevel3
-              ? 'SECTOR 06 // LEVEL 3 CLEARED'
-              : isLevel2
-                ? 'SECTOR 05 // LEVEL 2 CLEARED'
-                : 'SECTOR 04 // LEVEL 1 CLEARED';
+          completeEyebrow.textContent = isLevel5
+            ? 'ALL 5 SECTORS CLEARED // FINAL ESCAPE COMPLETE'
+            : isLevel4
+              ? 'SECTOR 07 // LEVEL 4 CLEARED'
+              : isLevel3
+                ? 'SECTOR 06 // LEVEL 3 CLEARED'
+                : isLevel2
+                  ? 'SECTOR 05 // LEVEL 2 CLEARED'
+                  : 'SECTOR 04 // LEVEL 1 CLEARED';
         }
         if (completeTitle) {
-          completeTitle.textContent = isLevel4
-            ? 'POWER BASEMENT CONQUERED'
-            : isLevel3
-              ? 'MEDICAL WARD ESCAPED'
-              : isLevel2
-                ? 'DARK CORRIDOR SURVIVED'
-                : 'ABANDONED ENTRANCE ESCAPED';
+          completeTitle.textContent = isLevel5
+            ? 'FREEDOM — HOSPITAL ESCAPED'
+            : isLevel4
+              ? 'POWER BASEMENT CONQUERED'
+              : isLevel3
+                ? 'MEDICAL WARD ESCAPED'
+                : isLevel2
+                  ? 'DARK CORRIDOR SURVIVED'
+                  : 'ABANDONED ENTRANCE ESCAPED';
         }
         if (completeSubtitle) {
-          completeSubtitle.textContent = isLevel4
-            ? 'You restored backup power, outran the turbine overload, and escaped St. Jude Psychiatric Annex!'
-            : isLevel3
-              ? 'You restored the medical relays, recovered all hidden samples, and unlocked the Quarantine Bio-Lift!'
-              : isLevel2
-                ? 'You outmaneuvered the stalkers and high-voltage arcs to reach the Evacuation Stairwell.'
-                : 'You bypassed the emergency lockdown and reached the Exit Airlock extraction lift.';
+          completeSubtitle.textContent = isLevel5
+            ? 'You restored emergency power, bypassed the final bio-lock, and escaped St. Jude Psychiatric Annex alive!'
+            : isLevel4
+              ? 'You restored backup power, outran the turbine overload, and escaped the Power Basement!'
+              : isLevel3
+                ? 'You restored the medical relays, recovered all hidden samples, and unlocked the Quarantine Bio-Lift!'
+                : isLevel2
+                  ? 'You outmaneuvered the stalkers and high-voltage arcs to reach the Evacuation Stairwell.'
+                  : 'You bypassed the emergency lockdown and reached the Exit Airlock extraction lift.';
         }
 
         if (nextLevelButton) {
-          nextLevelButton.classList.toggle('hidden', isLevel4);
-          nextLevelButton.textContent = isLevel3
-            ? 'Next: Level 4'
-            : isLevel2
-              ? 'Next: Level 3'
-              : 'Next: Level 2';
+          nextLevelButton.classList.toggle('hidden', isLevel5);
+          nextLevelButton.textContent = isLevel4
+            ? 'Next: Level 5'
+            : isLevel3
+              ? 'Next: Level 4'
+              : isLevel2
+                ? 'Next: Level 3'
+                : 'Next: Level 2';
         }
 
         if (statTime) statTime.textContent = formatTime(summary.playTime);

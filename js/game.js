@@ -93,7 +93,8 @@
      * @param {number} level
      */
     setSelectedLevel(level) {
-      if (level === 4) this.selectedLevel = 4;
+      if (level === 5) this.selectedLevel = 5;
+      else if (level === 4) this.selectedLevel = 4;
       else if (level === 3) this.selectedLevel = 3;
       else if (level === 2) this.selectedLevel = 2;
       else this.selectedLevel = 1;
@@ -222,6 +223,7 @@
           this.state.player.pendingPuzzleOpen = false;
           this.input.reset();
           this.hooks.onPuzzleOpen?.({
+            hiddenObjects: this.state.environment.hiddenObjects,
             hiddenCollected: this.state.player.hiddenCollected,
             interactables: this.state.environment.interactables,
             solved: this.state.environment.puzzleSolved,
@@ -271,20 +273,20 @@
     }
 
     /**
-     * Evaluates an entered 3-digit override code for Level 3's Bio-Analyzer puzzle.
+     * Evaluates an entered 3-digit override code for Level 3 or Level 5 Bio-Lock consoles.
      * @param {string} code
      * @returns {{ ok: boolean, reason: string }}
      */
     submitPuzzleCode(code) {
       const { player, environment } = this.state;
-      if (environment.level !== 3) {
+      if (environment.level !== 3 && environment.level !== 5) {
         return { ok: false, reason: 'NO ACTIVE BIO-LOCK' };
       }
 
       if (player.hiddenCollected.size < environment.hiddenObjects.length) {
         return {
           ok: false,
-          reason: `MISSING HIDDEN SAMPLES (${player.hiddenCollected.size}/${environment.hiddenObjects.length})`,
+          reason: `MISSING HIDDEN ITEMS (${player.hiddenCollected.size}/${environment.hiddenObjects.length})`,
         };
       }
 
@@ -293,10 +295,32 @@
       }
 
       environment.puzzleSolved = true;
-      player.keysCollected.add('bio-lock-solved');
       const consoleItem = environment.interactables.find((i) => i.type === 'puzzle-console');
       if (consoleItem) consoleItem.inspected = true;
 
+      if (environment.level === 5) {
+        environment.powerRestored = true;
+        environment.overloadTimer = environment.overloadDuration;
+        player.keysCollected.add('final-exit-unlocked');
+
+        const exitDoor = environment.doors.find((d) => d.id === 'door-final-exit');
+        if (exitDoor && exitDoor.state === 'locked') {
+          exitDoor.state = 'open';
+          exitDoor.openAngle = 1.0;
+          exitDoor.angle = exitDoor.openAngle;
+          player.doorsUnlocked += 1;
+        }
+
+        for (const h of environment.hazards) {
+          h.speed *= 1.25;
+        }
+
+        player._showToast('FINAL POWER ONLINE — 50s COLLAPSE! ESCAPE EAST!', 4.5);
+        this._emitProgress();
+        return { ok: true, reason: 'FINAL EXIT UNLOCKED' };
+      }
+
+      player.keysCollected.add('bio-lock-solved');
       const quarantineDoor = environment.doors.find((d) => d.id === 'door-quarantine');
       if (quarantineDoor && quarantineDoor.state === 'locked') {
         quarantineDoor.state = 'open';
@@ -356,6 +380,40 @@
 
     _emitProgress() {
       const { level, player, environment } = this.state;
+
+      if (level === 5) {
+        const hasFuse = player.keysCollected.has('key-fuse-final');
+        const hasChip = player.hiddenCollected.has('hidden-override');
+        const auxReady = environment.auxPowerRestored;
+        const powered = environment.powerRestored;
+
+        let objective = 'Flip 2 Breakers (NW/N) & collect Master Fuse (Security Hub) to unlock Control Vault.';
+        if (auxReady && !hasChip) {
+          objective = 'Find the hidden Override Chip in Containment Ruins (SW) and inspect code clues.';
+        } else if (auxReady && !powered) {
+          objective = 'Enter Control Vault (S-Center) and solve the Final Exit Override Console.';
+        } else if (powered) {
+          objective = 'FINAL COLLAPSE! Sprint East past shock grids to the Final Hospital Exit!';
+        }
+
+        const tutorial = powered
+          ? 'FINAL RUN: Dodge Apex Stalkers & Shock Grids to reach the Courtyard Exit!'
+          : 'FINAL ESCAPE: Combine breakers, fuse, hidden chip, and clues to restore exit power.';
+
+        this.hooks.onProgressUpdate?.({
+          level,
+          objective,
+          tutorial,
+          timer: powered ? environment.overloadTimer : null,
+          keys: [
+            { label: `PWR ${player.switchesActivated}/2${hasFuse ? '+F' : ''}`, collected: auxReady, variant: 'cyan' },
+            { label: 'CHIP', collected: hasChip, variant: 'crimson' },
+            { label: 'EXIT GATE', collected: powered, variant: 'gold' },
+          ],
+          toast: player.toastTimer > 0 ? player.toastMessage : '',
+        });
+        return;
+      }
 
       if (level === 4) {
         const hasFuse = player.keysCollected.has('key-fuse');

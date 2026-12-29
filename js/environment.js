@@ -1594,6 +1594,469 @@
   }
 
   /**
+   * Builds Level 5 ("Final Escape") environment data:
+   * combines keys, switches, hidden override chip, clues, keypad puzzle,
+   * power restoration, moving hazards, shock grids, and final hospital escape.
+   */
+  function createLevel5Environment() {
+    const outerBounds = { x: 48, y: 56, width: 1184, height: 616 };
+
+    const rooms = [
+      {
+        id: 'l5-stairwell',
+        name: 'COLLAPSING STAIRWELL',
+        x: 48,
+        y: 268,
+        w: 204,
+        h: 186,
+        floorColor: '#12181d',
+        tileAltColor: '#161e24',
+        accentColor: '#38bdf8',
+      },
+      {
+        id: 'l5-spine',
+        name: 'MAIN LOCKDOWN SPINE',
+        x: 252,
+        y: 268,
+        w: 678,
+        h: 186,
+        floorColor: '#14131a',
+        tileAltColor: '#1a1821',
+        accentColor: '#ff2a55',
+        stripeColor: 'rgba(255, 42, 85, 0.16)',
+      },
+      {
+        id: 'l5-substation',
+        name: 'WEST SUBSTATION',
+        x: 48,
+        y: 56,
+        w: 402,
+        h: 212,
+        floorColor: '#0e1d26',
+        tileAltColor: '#122530',
+        accentColor: '#22d3ee',
+      },
+      {
+        id: 'l5-security',
+        name: 'SECURITY HUB',
+        x: 450,
+        y: 56,
+        w: 480,
+        h: 212,
+        floorColor: '#1c1812',
+        tileAltColor: '#241e16',
+        accentColor: '#fbbf24',
+      },
+      {
+        id: 'l5-containment',
+        name: 'CONTAINMENT RUINS',
+        x: 48,
+        y: 454,
+        w: 402,
+        h: 218,
+        floorColor: '#1f121a',
+        tileAltColor: '#281721',
+        accentColor: '#fb7185',
+      },
+      {
+        id: 'l5-control',
+        name: 'CONTROL VAULT',
+        x: 450,
+        y: 454,
+        w: 480,
+        h: 218,
+        floorColor: '#10211d',
+        tileAltColor: '#142a25',
+        accentColor: '#00f5b8',
+      },
+      {
+        id: 'l5-courtyard',
+        name: 'FINAL HOSPITAL EXIT',
+        x: 930,
+        y: 56,
+        w: 302,
+        h: 616,
+        floorColor: '#0d191e',
+        tileAltColor: '#112128',
+        accentColor: '#00f5b8',
+      },
+    ];
+
+    const t = 14;
+    const walls = [
+      // Outer perimeter
+      { x: 48 - t, y: 56 - t, w: 1184 + t * 2, h: t },
+      { x: 48 - t, y: 672, w: 1184 + t * 2, h: t },
+      { x: 48 - t, y: 56, w: t, h: 616 },
+      { x: 1232, y: 56, w: t, h: 616 },
+
+      // Stairwell / Main Spine divider at x = 245 (doorway y: 324..400)
+      { x: 245, y: 268, w: t, h: 56 },
+      { x: 245, y: 400, w: t, h: 54 },
+
+      // Top & bottom vertical dividers at x = 443
+      { x: 443, y: 56, w: t, h: 212 },
+      { x: 443, y: 454, w: t, h: 218 },
+
+      // East Wing Exit divider at x = 923 (doorway y: 324..400)
+      { x: 923, y: 56, w: t, h: 268 },
+      { x: 923, y: 400, w: t, h: 272 },
+
+      // North Spine wall (doorways: Substation 184..258, Security Hub 644..718)
+      { x: 48, y: 261, w: 136, h: t },
+      { x: 258, y: 261, w: 386, h: t },
+      { x: 718, y: 261, w: 205, h: t },
+
+      // South Spine wall (doorways: Containment 184..258, Control Vault 644..718)
+      { x: 48, y: 447, w: 136, h: t },
+      { x: 258, y: 447, w: 386, h: t },
+      { x: 718, y: 447, w: 205, h: t },
+
+      // Main Lockdown Spine structural pillars
+      { x: 424, y: 342, w: 38, h: 38 },
+      { x: 742, y: 300, w: 26, h: 58 },
+
+      // East Wing final S-curve barriers
+      { x: 937, y: 230, w: 168, h: t },
+      { x: 1044, y: 448, w: 188, h: t },
+    ];
+
+    const doors = [
+      { id: 'l5-door-entry', x: 247, y: 324, length: 76, orientation: 'v', state: 'open', angle: 1.05, color: '#1b3540', frameColor: '#38bdf8' },
+      { id: 'l5-door-substation', x: 184, y: 263, length: 74, orientation: 'h', state: 'ajar', angle: -0.88, color: '#183f4d', frameColor: '#22d3ee' },
+      { id: 'l5-door-security', x: 644, y: 263, length: 74, orientation: 'h', state: 'open', angle: -1.1, color: '#45341b', frameColor: '#fbbf24' },
+      { id: 'l5-door-containment', x: 184, y: 449, length: 74, orientation: 'h', state: 'ajar', angle: 0.88, color: '#471e2b', frameColor: '#fb7185' },
+      {
+        id: 'door-l5-control',
+        x: 644,
+        y: 449,
+        length: 74,
+        orientation: 'h',
+        state: 'locked',
+        requiredKey: 'l5-aux-power',
+        lockColor: '#fbbf24',
+        lockMessage: 'CONTROL VAULT UNPOWERED — FLIP 2 BREAKERS & COLLECT MASTER FUSE',
+        angle: 0,
+        color: '#173830',
+        frameColor: '#fbbf24',
+      },
+      {
+        id: 'door-final-exit',
+        x: 925,
+        y: 324,
+        length: 76,
+        orientation: 'v',
+        state: 'locked',
+        requiredKey: 'final-exit-unlocked',
+        lockColor: '#00f5b8',
+        lockMessage: 'FINAL EXIT SEALED — SOLVE OVERRIDE CONSOLE IN CONTROL VAULT',
+        angle: 0,
+        color: '#1d363b',
+        frameColor: '#00f5b8',
+      },
+    ];
+
+    const props = [
+      // Collapsing Stairwell
+      { type: 'breaker', x: 66, y: 286, w: 34, h: 74 },
+      { type: 'cart', x: 146, y: 404, w: 62, h: 32, fill: '#2c2329', stroke: '#94a3b8' },
+
+      // West Substation (NW)
+      { type: 'coolant-tank', x: 74, y: 84, w: 92, h: 48 },
+      { type: 'transformer', x: 350, y: 84, w: 64, h: 64 },
+      { type: 'rack', x: 74, y: 176, w: 108, h: 36, fill: '#142936', stroke: '#22d3ee', crates: ['#22d3ee', '#38bdf8'] },
+
+      // Security Hub (N-Center)
+      { type: 'desk', x: 520, y: 102, w: 168, h: 42, fill: '#332818', stroke: '#fbbf24' },
+      { type: 'monitor', x: 560, y: 112, w: 28, h: 22, screenColor: '#fbbf24' },
+      { type: 'monitor', x: 624, y: 112, w: 28, h: 22, screenColor: '#00f5b8' },
+      { type: 'chair', x: 604, y: 170, r: 12, color: '#a16207' },
+      { type: 'transformer', x: 826, y: 84, w: 64, h: 64 },
+
+      // Main Lockdown Spine obstacles
+      { type: 'bed', x: 558, y: 318, w: 92, h: 40, sheetColor: '#4a1d28', pillowColor: '#9c4e61' },
+      { type: 'rack', x: 786, y: 388, w: 84, h: 36, fill: '#291c22', stroke: '#fb7185', crates: ['#ef4444', '#fbbf24'] },
+      { type: 'wheelchair', x: 344, y: 394, angle: -0.35, color: '#38bdf8' },
+      { type: 'extinguisher', x: 286, y: 284, r: 8 },
+
+      // Containment Ruins (SW)
+      { type: 'cryo-tank', x: 74, y: 486, w: 104, h: 52 },
+      { type: 'op-table', x: 274, y: 534, w: 112, h: 52, padColor: '#3b1e2e', lampHalo: '#fb7185' },
+      { type: 'rack', x: 166, y: 604, w: 106, h: 36, fill: '#2b1822', stroke: '#fb7185', crates: ['#fb7185', '#ef4444'] },
+
+      // Control Vault (S-Center)
+      { type: 'generator', x: 616, y: 536, w: 144, h: 78 },
+      { type: 'ecg-monitor', x: 516, y: 492, w: 32, h: 26, traceColor: '#00f5b8' },
+      { type: 'cabinet', x: 826, y: 494, w: 62, h: 114, fill: '#17302a', stroke: '#00f5b8' },
+
+      // Final Hospital Exit Courtyard (East)
+      { type: 'transformer', x: 966, y: 98, w: 58, h: 58 },
+      { type: 'rack', x: 1152, y: 98, w: 54, h: 98, fill: '#182b33', stroke: '#00f5b8', crates: ['#00f5b8', '#38bdf8'] },
+      { type: 'hazard-pad', x: 1082, y: 524, w: 106, h: 106 },
+    ];
+
+    const decorations = [
+      { type: 'cross', x: 148, y: 360, size: 28 },
+      { type: 'cross', x: 1135, y: 577, size: 34 },
+      { type: 'vent', x: 332, y: 320, w: 42, h: 24 },
+      { type: 'vent', x: 612, y: 396, w: 42, h: 24 },
+      { type: 'stain', x: 486, y: 376, rx: 38, ry: 20, color: 'rgba(138, 18, 28, 0.4)' },
+      { type: 'stain', x: 224, y: 546, rx: 30, ry: 18, color: 'rgba(138, 18, 28, 0.36)' },
+      { type: 'papers', x: 564, y: 196, count: 4 },
+    ];
+
+    const windows = [
+      { x: 1040, y: 44, w: 120, h: 12, dir: 'down' },
+      { x: 1040, y: 670, w: 120, h: 12, dir: 'up' },
+    ];
+
+    const lights = [
+      { x: 138, y: 360, radius: 140, color: 'rgba(56, 189, 248, 0.2)', flicker: true },
+      { x: 244, y: 152, radius: 170, color: 'rgba(34, 211, 238, 0.22)', flicker: false },
+      { x: 686, y: 154, radius: 185, color: 'rgba(251, 191, 36, 0.22)', flicker: true },
+      { x: 244, y: 560, radius: 170, color: 'rgba(251, 113, 133, 0.22)', flicker: false },
+      { x: 686, y: 575, radius: 210, color: 'rgba(0, 245, 184, 0.26)', flicker: false },
+      { x: 1135, y: 577, radius: 210, color: 'rgba(0, 245, 184, 0.32)', flicker: false },
+    ];
+
+    const emergencyLights = [
+      { x: 516, y: 360, radius: 230, color: '#ff2a55', speed: 2.5, phase: 0.2 },
+      { x: 1094, y: 340, radius: 235, color: '#00f5b8', speed: -2.8, phase: 1.7 },
+    ];
+
+    const conduits = [
+      {
+        switchId: 'switch-l5-1',
+        color: '#22d3ee',
+        points: [
+          { x: 274, y: 146 },
+          { x: 274, y: 320 },
+          { x: 688, y: 320 },
+          { x: 688, y: 536 },
+        ],
+      },
+      {
+        switchId: 'switch-l5-2',
+        color: '#fbbf24',
+        points: [
+          { x: 774, y: 196 },
+          { x: 774, y: 360 },
+          { x: 688, y: 360 },
+          { x: 688, y: 536 },
+        ],
+      },
+      {
+        requiresPower: true,
+        color: '#00f5b8',
+        points: [
+          { x: 760, y: 575 },
+          { x: 846, y: 575 },
+          { x: 846, y: 362 },
+          { x: 1135, y: 362 },
+          { x: 1135, y: 524 },
+        ],
+      },
+    ];
+
+    const shockZones = [
+      { x: 356, y: 294, w: 60, h: 48, period: 3.2, phase: 0.2, damage: 22 },
+      { x: 974, y: 266, w: 72, h: 54, period: 2.8, phase: 1.0, damage: 24 },
+      { x: 960, y: 474, w: 70, h: 58, period: 2.7, phase: 1.9, damage: 24 },
+    ];
+
+    const hazards = [
+      {
+        id: 'l5-arc-sub',
+        type: 'arc',
+        label: 'SUBSTATION ARC',
+        x: 214,
+        y: 198,
+        radius: 13,
+        speed: 122,
+        damage: 25,
+        color: '#22d3ee',
+        waypointIndex: 1,
+        waypoints: [
+          { x: 214, y: 92 },
+          { x: 214, y: 220 },
+          { x: 318, y: 220 },
+          { x: 318, y: 92 },
+        ],
+      },
+      {
+        id: 'l5-arc-sec',
+        type: 'arc',
+        label: 'SECURITY ARC',
+        x: 560,
+        y: 196,
+        radius: 14,
+        speed: 140,
+        damage: 25,
+        color: '#fbbf24',
+        waypointIndex: 1,
+        waypoints: [
+          { x: 488, y: 206 },
+          { x: 880, y: 206 },
+        ],
+      },
+      {
+        id: 'l5-stalker-spine',
+        type: 'stalker',
+        label: 'APEX STALKER',
+        x: 840,
+        y: 296,
+        radius: 16,
+        speed: 138,
+        damage: 34,
+        color: '#ff2a55',
+        waypointIndex: 2,
+        waypoints: [
+          { x: 318, y: 292 },
+          { x: 882, y: 292 },
+          { x: 882, y: 422 },
+          { x: 318, y: 422 },
+        ],
+      },
+      {
+        id: 'l5-stalker-exit',
+        type: 'stalker',
+        label: 'COURTYARD STALKER',
+        x: 1170,
+        y: 340,
+        radius: 15,
+        speed: 144,
+        damage: 32,
+        color: '#ff2a55',
+        waypointIndex: 1,
+        waypoints: [
+          { x: 1176, y: 258 },
+          { x: 1176, y: 416 },
+        ],
+      },
+    ];
+
+    const switches = [
+      { id: 'switch-l5-1', order: 1, anyOrder: true, label: 'BREAKER 1 · SUBSTATION', x: 274, y: 146, color: '#22d3ee', active: false },
+      { id: 'switch-l5-2', order: 2, anyOrder: true, label: 'BREAKER 2 · SECURITY HUB', x: 774, y: 196, color: '#fbbf24', active: false },
+    ];
+
+    const keys = [
+      { id: 'key-fuse-final', name: 'MASTER POWER FUSE', room: 'SECURITY HUB', x: 858, y: 184, color: '#fbbf24', collected: false },
+    ];
+
+    const hiddenObjects = [
+      { id: 'hidden-override', name: 'OVERRIDE CHIP', room: 'CONTAINMENT RUINS', x: 102, y: 620, color: '#fb7185', collected: false },
+    ];
+
+    const interactables = [
+      {
+        id: 'l5-clue-sub',
+        type: 'note',
+        label: 'SUBSTATION OVERRIDE SHEET',
+        x: 208,
+        y: 110,
+        color: '#22d3ee',
+        inspected: false,
+        clueDigit: 'DIGIT 1 (SUBSTATION): 7',
+        message: 'POWER SHEET: Final Exit Code Digit 1 = 7. Flip Breaker 1 & Breaker 2 + grab Fuse in Security Hub.',
+      },
+      {
+        id: 'l5-clue-sec',
+        type: 'terminal',
+        label: 'SECURITY OVERRIDE TERMINAL',
+        x: 500,
+        y: 126,
+        color: '#fbbf24',
+        inspected: false,
+        clueDigit: 'DIGIT 2 (SECURITY): 1',
+        message: 'SECURITY LOG: Final Exit Code Digit 2 = 1. Master Power Fuse stored near the East Transformer.',
+      },
+      {
+        id: 'l5-clue-containment',
+        type: 'note',
+        label: 'EVACUATION MEMO #05',
+        x: 230,
+        y: 502,
+        color: '#fb7185',
+        inspected: false,
+        clueDigit: 'DIGIT 3 (CONTAINMENT): 5',
+        message: 'EVAC MEMO: Final Exit Code Digit 3 = 5. Override Chip dropped in the dark SW corner!',
+      },
+      {
+        id: 'l5-medkit-sw',
+        type: 'medkit',
+        label: 'TRAUMA MEDKIT',
+        x: 410,
+        y: 624,
+        color: '#84cc16',
+        inspected: false,
+        clueDigit: null,
+        message: 'TRAUMA MEDKIT APPLIED: +45 Health & full sprint stamina restored.',
+      },
+      {
+        id: 'l5-medkit-exit',
+        type: 'medkit',
+        label: 'COURTYARD STIM-PACK',
+        x: 966,
+        y: 598,
+        color: '#84cc16',
+        inspected: false,
+        clueDigit: null,
+        message: 'STIM-PACK APPLIED: +45 Health & full sprint stamina restored.',
+      },
+      {
+        id: 'l5-exit-console',
+        type: 'puzzle-console',
+        label: 'FINAL EXIT OVERRIDE CONSOLE',
+        x: 564,
+        y: 576,
+        color: '#00f5b8',
+        inspected: false,
+        clueDigit: null,
+        message: 'FINAL OVERRIDE READY: Enter 3-digit Evacuation Code (715) with the Override Chip.',
+      },
+    ];
+
+    const exitZone = {
+      x: 1135,
+      y: 577,
+      radius: 40,
+      label: 'FINAL HOSPITAL EXIT',
+      requiredKey: 'final-exit-unlocked',
+    };
+
+    return {
+      level: 5,
+      levelName: 'LEVEL 5: FINAL ESCAPE',
+      darknessAlpha: 0.86,
+      spawn: { x: 114, y: 362 },
+      outerBounds,
+      rooms,
+      walls,
+      doors,
+      props,
+      decorations,
+      windows,
+      lights,
+      emergencyLights,
+      conduits,
+      shockZones,
+      hazards,
+      keys,
+      switches,
+      hiddenObjects,
+      puzzleCode: '715',
+      puzzleSolved: false,
+      auxPowerRestored: false,
+      powerRestored: false,
+      overloadDuration: 50,
+      overloadTimer: null,
+      interactables,
+      exitZone,
+    };
+  }
+
+  /**
    * Dispatches environment builder by level number.
    * @param {number} [level=1]
    */
@@ -1601,6 +2064,7 @@
     if (level === 2) return createLevel2Environment();
     if (level === 3) return createLevel3Environment();
     if (level === 4) return createLevel4Environment();
+    if (level === 5) return createLevel5Environment();
     return createLevel1Environment();
   }
 

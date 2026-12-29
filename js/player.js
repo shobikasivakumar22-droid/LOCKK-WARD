@@ -218,6 +218,7 @@
           key.collected = true;
           this.keysCollected.add(key.id);
           this._showToast(`ACQUIRED: ${key.name}`);
+          this._checkAuxPowerUnlock(environment);
         }
       }
     }
@@ -358,10 +359,15 @@
         sw.active = true;
         this.switchesActivated += 1;
         if (this.switchesActivated === environment.switches.length) {
-          this._showToast('ALL 3 BREAKERS ONLINE — IGNITE GENERATOR WITH FUSE CORE!', 3.8);
+          const nextMsg =
+            environment.level === 5
+              ? 'ALL BREAKERS ONLINE — ENSURE MASTER FUSE IS COLLECTED!'
+              : 'ALL 3 BREAKERS ONLINE — IGNITE GENERATOR WITH FUSE CORE!';
+          this._showToast(nextMsg, 3.8);
         } else {
           this._showToast(`${sw.label} ONLINE (${this.switchesActivated}/${environment.switches.length})`, 2.6);
         }
+        this._checkAuxPowerUnlock(environment);
         return;
       }
 
@@ -432,6 +438,25 @@
         }
         door.state = 'closed';
         door.angle = 0;
+      }
+    }
+
+    _checkAuxPowerUnlock(environment) {
+      if (environment.level !== 5 || environment.auxPowerRestored) return;
+      if (
+        this.switchesActivated >= environment.switches.length &&
+        this.keysCollected.has('key-fuse-final')
+      ) {
+        environment.auxPowerRestored = true;
+        this.keysCollected.add('l5-aux-power');
+        const controlDoor = environment.doors.find((d) => d.id === 'door-l5-control');
+        if (controlDoor && controlDoor.state === 'locked') {
+          controlDoor.state = 'open';
+          controlDoor.openAngle = 0.95;
+          controlDoor.angle = controlDoor.openAngle;
+          this.doorsUnlocked += 1;
+        }
+        this._showToast('AUX POWER RESTORED — CONTROL VAULT (S-CENTER) UNLOCKED!', 4.2);
       }
     }
 
