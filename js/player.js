@@ -38,6 +38,12 @@
       this.exhausted = false;
       this.staminaRegenDelay = 0;
 
+      this.maxHealth = 100;
+      this.health = 100;
+      this.invulnTimer = 0;
+      this.damageFlashTimer = 0;
+      this.isDead = false;
+
       this.facingAngle = 0;
       this.moveAngle = 0;
       this.isMoving = false;
@@ -167,12 +173,21 @@
       this._collectNearbyKeys(environment);
       this._updateNearbyTargets(environment);
 
+      if (this.invulnTimer > 0) {
+        this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+      }
+      if (this.damageFlashTimer > 0) {
+        this.damageFlashTimer = Math.max(0, this.damageFlashTimer - dt);
+      }
+
       if (this.alertTimer > 0) {
         this.alertTimer = Math.max(0, this.alertTimer - dt);
       }
       if (this.toastTimer > 0) {
         this.toastTimer = Math.max(0, this.toastTimer - dt);
       }
+
+      this._checkHazards(environment);
 
       if (input.consumePress('KeyE') || input.consumePress('Space')) {
         this._handleInteract(collisionSystem);
@@ -259,6 +274,7 @@
       if (this.nearbyInteractable) {
         const item = this.nearbyInteractable;
         if (item.type === 'medkit' && !item.inspected) {
+          this.health = Math.min(this.maxHealth, this.health + 45);
           this.stamina = this.maxStamina;
           this.exhausted = false;
         }
@@ -309,6 +325,31 @@
         }
         door.state = 'closed';
         door.angle = 0;
+      }
+    }
+
+    _checkHazards(environment) {
+      if (!environment.hazards || environment.hazards.length === 0) return;
+
+      for (const hazard of environment.hazards) {
+        const dx = this.x - hazard.x;
+        const dy = this.y - hazard.y;
+        const hitDist = this.radius + hazard.radius - 2;
+        if (dx * dx + dy * dy < hitDist * hitDist && this.invulnTimer <= 0) {
+          const dist = Math.hypot(dx, dy) || 1;
+          this.vx = (dx / dist) * 260;
+          this.vy = (dy / dist) * 260;
+          this.health = Math.max(0, this.health - hazard.damage);
+          this.invulnTimer = 1.25;
+          this.damageFlashTimer = 0.45;
+          this.alertText = `${hazard.label} HIT (-${hazard.damage} HP)`;
+          this.alertTimer = 1.3;
+
+          if (this.health === 0) {
+            this.isDead = true;
+          }
+          break;
+        }
       }
     }
 

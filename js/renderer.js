@@ -74,13 +74,16 @@
       this._drawInteractables(env.interactables, state.elapsedTime);
       this._drawKeys(env.keys, state.elapsedTime);
       this._drawAmbientLights(env.lights, state.elapsedTime, state.flickerEnabled);
+      this._drawEmergencyLights(env.emergencyLights, state.elapsedTime);
       this._drawDarknessAndShadows(state, env);
       this._drawWalls(env.walls);
       this._drawDoors(env.doors, state.elapsedTime);
+      this._drawHazards(env.hazards, state.elapsedTime);
       this._drawPlayerFootsteps(state.player.footsteps);
       this._drawPlayerSprite(state.player, state.elapsedTime);
       this._drawDustMotes(state.dustMotes);
       this._drawVignette();
+      this._drawDamageFlash(state.player.damageFlashTimer);
       this._drawInteractionPrompt(state.player);
     }
 
@@ -481,6 +484,121 @@
     }
 
     /**
+     * Renders rotating dual-beam crimson/amber emergency lights in dark corridors.
+     */
+    _drawEmergencyLights(emergencyLights, elapsedTime) {
+      if (!emergencyLights || emergencyLights.length === 0) return;
+      const { ctx } = this;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+
+      for (const siren of emergencyLights) {
+        const angle = elapsedTime * siren.speed + siren.phase;
+        const spread = 0.38;
+
+        for (let dir = 0; dir < 2; dir++) {
+          const beamAngle = angle + dir * Math.PI;
+          const grad = ctx.createRadialGradient(siren.x, siren.y, 4, siren.x, siren.y, siren.radius);
+          grad.addColorStop(0, siren.color);
+          grad.addColorStop(0.3, 'rgba(239, 68, 68, 0.25)');
+          grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+          ctx.globalAlpha = 0.42;
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.moveTo(siren.x, siren.y);
+          ctx.arc(siren.x, siren.y, siren.radius, beamAngle - spread, beamAngle + spread);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Center siren bulb
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = siren.color;
+        ctx.beginPath();
+        ctx.arc(siren.x, siren.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * Renders moving Ward Stalkers and High-Voltage Arcs so they remain readable in dark corridors.
+     */
+    _drawHazards(hazards, elapsedTime) {
+      if (!hazards || hazards.length === 0) return;
+      const { ctx } = this;
+
+      for (const hazard of hazards) {
+        ctx.save();
+        ctx.translate(hazard.x, hazard.y);
+
+        if (hazard.type === 'stalker') {
+          const pulse = 0.65 + 0.35 * Math.sin(elapsedTime * 6 + hazard.x);
+
+          // Threat aura
+          const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, hazard.radius + 22);
+          aura.addColorStop(0, 'rgba(255, 42, 85, 0.42)');
+          aura.addColorStop(1, 'rgba(255, 42, 85, 0)');
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(0, 0, hazard.radius + 22, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Dark jagged body silhouette
+          ctx.fillStyle = '#0c080b';
+          ctx.strokeStyle = `rgba(255, 42, 85, ${0.5 + 0.4 * pulse})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, hazard.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Glowing twin crimson eyes oriented toward travel heading
+          ctx.rotate(hazard.angle ?? 0);
+          ctx.fillStyle = '#ff2a55';
+          ctx.beginPath();
+          ctx.arc(6, -4.5, 2.5, 0, Math.PI * 2);
+          ctx.arc(6, 4.5, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // High-Voltage Arc node
+          const jitter = Math.sin(elapsedTime * 28 + hazard.y) * 2.5;
+          const aura = ctx.createRadialGradient(0, 0, 3, 0, 0, hazard.radius + 20);
+          aura.addColorStop(0, hazard.color);
+          aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.globalAlpha = 0.45;
+          ctx.fillStyle = aura;
+          ctx.beginPath();
+          ctx.arc(0, 0, hazard.radius + 20, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+
+          // Electric core & crackling bolts
+          ctx.fillStyle = '#e0f2fe';
+          ctx.strokeStyle = hazard.color;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.beginPath();
+          for (let i = 0; i < 4; i++) {
+            const a = elapsedTime * 7 + (i * Math.PI) / 2;
+            ctx.moveTo(Math.cos(a) * 6, Math.sin(a) * 6);
+            ctx.lineTo(Math.cos(a + 0.3) * (hazard.radius + jitter), Math.sin(a + 0.3) * (hazard.radius + jitter));
+          }
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    /**
      * Renders ambient darkness, flashlight cutout, and real-time wall-cast shadows.
      * @param {object} state
      * @param {object} env
@@ -491,7 +609,7 @@
 
       const { CANVAS_WIDTH, CANVAS_HEIGHT } = CONFIG;
       const { player, aimTarget } = state;
-      const darknessAlpha = 0.72;
+      const darknessAlpha = env.darknessAlpha ?? 0.72;
 
       lctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
       lctx.globalCompositeOperation = 'source-over';
@@ -525,7 +643,7 @@
       lctx.closePath();
       lctx.fill();
 
-      // Subtle visibility around active room lights
+      // Subtle visibility around active room lights & emergency sirens
       for (const light of env.lights) {
         const pool = lctx.createRadialGradient(light.x, light.y, 6, light.x, light.y, light.radius * 0.72);
         pool.addColorStop(0, 'rgba(0, 0, 0, 0.45)');
@@ -534,6 +652,18 @@
         lctx.beginPath();
         lctx.arc(light.x, light.y, light.radius * 0.72, 0, Math.PI * 2);
         lctx.fill();
+      }
+
+      if (env.emergencyLights) {
+        for (const siren of env.emergencyLights) {
+          const pool = lctx.createRadialGradient(siren.x, siren.y, 4, siren.x, siren.y, siren.radius * 0.45);
+          pool.addColorStop(0, 'rgba(0, 0, 0, 0.5)');
+          pool.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          lctx.fillStyle = pool;
+          lctx.beginPath();
+          lctx.arc(siren.x, siren.y, siren.radius * 0.45, 0, Math.PI * 2);
+          lctx.fill();
+        }
       }
 
       // Cast shadows behind walls and closed/locked doors relative to player position
@@ -757,7 +887,7 @@
     _drawExitZone(exitZone, keysCollected, elapsedTime) {
       if (!exitZone) return;
       const { ctx } = this;
-      const unlocked = keysCollected.has('key-exit');
+      const unlocked = keysCollected.has(exitZone.requiredKey || 'key-exit');
       const pulse = 0.55 + 0.45 * Math.sin(elapsedTime * 3.5);
       const color = unlocked ? '#00f5b8' : '#ef4444';
 
@@ -1135,6 +1265,10 @@
       ctx.save();
       ctx.translate(player.x, player.y);
 
+      if (player.invulnTimer > 0 && Math.floor(elapsedTime * 14) % 2 === 0) {
+        ctx.globalAlpha = 0.48;
+      }
+
       // Ground contact shadow
       ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
       ctx.beginPath();
@@ -1279,6 +1413,14 @@
 
       ctx.fillStyle = vignette;
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    }
+
+    _drawDamageFlash(damageFlashTimer) {
+      if (!damageFlashTimer || damageFlashTimer <= 0) return;
+      const { ctx } = this;
+      const alpha = Math.min(0.45, damageFlashTimer * 0.9);
+      ctx.fillStyle = `rgba(220, 38, 38, ${alpha})`;
+      ctx.fillRect(0, 0, CONFIG.CANVAS_WIDTH, CONFIG.CANVAS_HEIGHT);
     }
 
     /**

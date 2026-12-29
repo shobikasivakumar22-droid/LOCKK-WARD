@@ -41,31 +41,44 @@
     const canvas = document.getElementById('game-canvas');
     const scanlinesEl = document.getElementById('fx-scanlines');
     const hud = document.getElementById('hud');
+    const hudLevelTag = document.getElementById('hud-level-tag');
     const hudStatus = document.getElementById('hud-status');
     const hudFps = document.getElementById('hud-fps');
+    const hudHealthFill = document.getElementById('hud-health-fill');
     const hudStaminaFill = document.getElementById('hud-stamina-fill');
     const missionHud = document.getElementById('mission-hud');
     const hudObjective = document.getElementById('hud-objective');
     const hudTutorial = document.getElementById('hud-tutorial');
     const hudToast = document.getElementById('hud-toast');
-    const keyBadgeLab = document.getElementById('key-badge-lab');
-    const keyBadgeExit = document.getElementById('key-badge-exit');
+    const keyBadges = [
+      document.getElementById('key-badge-1'),
+      document.getElementById('key-badge-2'),
+      document.getElementById('key-badge-3'),
+    ];
 
     const titleScreen = document.getElementById('title-screen');
     const pauseScreen = document.getElementById('pause-screen');
     const completeScreen = document.getElementById('level-complete-screen');
+    const gameOverScreen = document.getElementById('game-over-screen');
 
+    const completeEyebrow = document.getElementById('complete-eyebrow');
+    const completeTitle = document.getElementById('complete-title');
+    const completeSubtitle = document.getElementById('complete-subtitle');
     const statTime = document.getElementById('stat-time');
     const statKeys = document.getElementById('stat-keys');
     const statDoors = document.getElementById('stat-doors');
     const statClues = document.getElementById('stat-clues');
 
+    const levelPills = document.querySelectorAll('[data-level]');
     const playButton = document.getElementById('btn-play');
     const pauseButton = document.getElementById('btn-pause');
     const resumeButton = document.getElementById('btn-resume');
     const restartButton = document.getElementById('btn-restart');
+    const nextLevelButton = document.getElementById('btn-next-level');
     const replayButton = document.getElementById('btn-replay');
     const completeMenuButton = document.getElementById('btn-complete-menu');
+    const retryButton = document.getElementById('btn-retry');
+    const gameOverMenuButton = document.getElementById('btn-gameover-menu');
 
     const menuModal = document.getElementById('menu-modal');
     const menuModalEyebrow = document.getElementById('menu-modal-eyebrow');
@@ -122,7 +135,10 @@
       titleScreen?.classList.toggle('hidden', mode !== GAME_STATES.TITLE);
       pauseScreen?.classList.toggle('hidden', mode !== GAME_STATES.PAUSED);
       completeScreen?.classList.toggle('hidden', mode !== GAME_STATES.LEVEL_COMPLETE);
-      hud?.classList.toggle('hidden', mode === GAME_STATES.TITLE || mode === GAME_STATES.LEVEL_COMPLETE);
+      gameOverScreen?.classList.toggle('hidden', mode !== GAME_STATES.GAME_OVER);
+
+      const showHud = mode === GAME_STATES.PLAYING || mode === GAME_STATES.PAUSED;
+      hud?.classList.toggle('hidden', !showHud);
       missionHud?.classList.toggle('hidden', mode !== GAME_STATES.PLAYING);
 
       if (mode !== GAME_STATES.PLAYING) {
@@ -136,10 +152,23 @@
 
     const game = new Game(canvas, {
       onStateChange: syncUi,
+      onLevelChange: (level, levelName) => {
+        if (hudLevelTag) {
+          hudLevelTag.textContent = levelName.replace(': ', ' · ');
+        }
+        levelPills.forEach((pill) => {
+          pill.classList.toggle('is-selected', Number(pill.getAttribute('data-level')) === level);
+        });
+      },
       onRoomChange: (roomName) => {
         activeRoomName = roomName;
         if (hudStatus && game.state.mode === GAME_STATES.PLAYING) {
           hudStatus.textContent = roomName;
+        }
+      },
+      onHealthUpdate: (health) => {
+        if (hudHealthFill) {
+          hudHealthFill.style.width = `${Math.round(health)}%`;
         }
       },
       onStaminaUpdate: (stamina, exhausted) => {
@@ -147,17 +176,42 @@
         hudStaminaFill.style.width = `${Math.round(stamina)}%`;
         hudStaminaFill.classList.toggle('is-exhausted', exhausted);
       },
-      onProgressUpdate: ({ objective, tutorial, hasLabKey, hasExitKey, toast }) => {
+      onProgressUpdate: ({ objective, tutorial, keys, toast }) => {
         if (hudObjective) hudObjective.textContent = objective;
         if (hudTutorial) hudTutorial.textContent = tutorial;
-        keyBadgeLab?.classList.toggle('is-collected', hasLabKey);
-        keyBadgeExit?.classList.toggle('is-collected', hasExitKey);
+
+        keyBadges.forEach((badge, idx) => {
+          if (!badge) return;
+          const info = keys[idx];
+          if (!info) {
+            badge.classList.add('hidden');
+            return;
+          }
+          badge.classList.remove('hidden', 'key-badge--cyan', 'key-badge--gold', 'key-badge--crimson');
+          badge.classList.add(`key-badge--${info.variant}`);
+          badge.textContent = info.label;
+          badge.classList.toggle('is-collected', info.collected);
+        });
+
         if (hudToast) {
           hudToast.classList.toggle('hidden', !toast);
           if (toast) hudToast.textContent = toast;
         }
       },
       onLevelComplete: (summary) => {
+        const isLevel2 = summary.level === 2;
+        if (completeEyebrow) {
+          completeEyebrow.textContent = isLevel2 ? 'SECTOR 05 // LEVEL 2 CLEARED' : 'SECTOR 04 // LEVEL 1 CLEARED';
+        }
+        if (completeTitle) {
+          completeTitle.textContent = isLevel2 ? 'DARK CORRIDOR SURVIVED' : 'ABANDONED ENTRANCE ESCAPED';
+        }
+        if (completeSubtitle) {
+          completeSubtitle.textContent = isLevel2
+            ? 'You outmaneuvered the stalkers and high-voltage arcs to reach the Evacuation Stairwell.'
+            : 'You bypassed the emergency lockdown and reached the Exit Airlock extraction lift.';
+        }
+        nextLevelButton?.classList.toggle('hidden', isLevel2);
         if (statTime) statTime.textContent = formatTime(summary.playTime);
         if (statKeys) statKeys.textContent = `${summary.keysFound} / ${summary.totalKeys}`;
         if (statDoors) statDoors.textContent = String(summary.doorsUnlocked);
@@ -207,12 +261,23 @@
       }, 360);
     };
 
+    levelPills.forEach((pill) => {
+      pill.addEventListener('click', () => {
+        const level = Number(pill.getAttribute('data-level'));
+        game.setSelectedLevel(level);
+        levelPills.forEach((btn) => btn.classList.toggle('is-selected', btn === pill));
+      });
+    });
+
     playButton?.addEventListener('click', enterWard);
     pauseButton?.addEventListener('click', () => game.togglePause());
     resumeButton?.addEventListener('click', () => game.togglePause());
     restartButton?.addEventListener('click', () => game.reset());
+    nextLevelButton?.addEventListener('click', () => game.replayLevel(2));
     replayButton?.addEventListener('click', () => game.replayLevel());
     completeMenuButton?.addEventListener('click', () => game.reset());
+    retryButton?.addEventListener('click', () => game.replayLevel());
+    gameOverMenuButton?.addEventListener('click', () => game.reset());
 
     panelButtons.forEach((button) => {
       button.addEventListener('click', () => {
