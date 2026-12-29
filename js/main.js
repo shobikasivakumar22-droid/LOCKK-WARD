@@ -94,14 +94,29 @@
     const titleScreen = document.getElementById('title-screen');
     const pauseScreen = document.getElementById('pause-screen');
     const completeScreen = document.getElementById('level-complete-screen');
+    const victoryScreen = document.getElementById('final-victory-screen');
     const gameOverScreen = document.getElementById('game-over-screen');
 
     const completeEyebrow = document.getElementById('complete-eyebrow');
     const completeTitle = document.getElementById('complete-title');
     const completeSubtitle = document.getElementById('complete-subtitle');
+    const completeRecord = document.getElementById('complete-record');
+    const completeBreakdown = document.getElementById('complete-breakdown');
+
+    const victoryRecord = document.getElementById('victory-record');
+    const victoryCampaign = document.getElementById('victory-campaign');
+    const victoryRank = document.getElementById('victory-rank');
+    const victoryScore = document.getElementById('victory-score');
+    const victoryTime = document.getElementById('victory-time');
+    const victoryBreakdown = document.getElementById('victory-breakdown');
+
     const gameOverEyebrow = document.getElementById('gameover-eyebrow');
     const gameOverTitle = document.getElementById('gameover-title');
     const gameOverSubtitle = document.getElementById('gameover-subtitle');
+    const lossSector = document.getElementById('loss-sector');
+    const lossTime = document.getElementById('loss-time');
+    const lossScore = document.getElementById('loss-score');
+
     const statScore = document.getElementById('stat-score');
     const statRank = document.getElementById('stat-rank');
     const statTime = document.getElementById('stat-time');
@@ -126,6 +141,9 @@
     const nextLevelButton = document.getElementById('btn-next-level');
     const replayButton = document.getElementById('btn-replay');
     const completeMenuButton = document.getElementById('btn-complete-menu');
+    const victoryNewRunButton = document.getElementById('btn-victory-newrun');
+    const victoryReplayButton = document.getElementById('btn-victory-replay');
+    const victoryMenuButton = document.getElementById('btn-victory-menu');
     const retryButton = document.getElementById('btn-retry');
     const gameOverMenuButton = document.getElementById('btn-gameover-menu');
 
@@ -309,6 +327,7 @@
       titleScreen?.classList.toggle('hidden', mode !== GAME_STATES.TITLE);
       pauseScreen?.classList.toggle('hidden', mode !== GAME_STATES.PAUSED || isPuzzleOpen);
       completeScreen?.classList.toggle('hidden', mode !== GAME_STATES.LEVEL_COMPLETE);
+      victoryScreen?.classList.toggle('hidden', mode !== GAME_STATES.VICTORY);
       gameOverScreen?.classList.toggle('hidden', mode !== GAME_STATES.GAME_OVER);
 
       const showHud = mode === GAME_STATES.PLAYING || mode === GAME_STATES.PAUSED;
@@ -419,8 +438,8 @@
         }
       },
       onPuzzleOpen: openPuzzleModal,
-      onGameOver: (reason) => {
-        const isTimeout = reason === 'timeout';
+      onGameOver: (info) => {
+        const isTimeout = info?.reason === 'timeout';
         const isSurgeLevel = game.state.level >= 4 && game.state.environment.powerRestored;
         if (gameOverEyebrow) {
           gameOverEyebrow.textContent = isTimeout
@@ -443,50 +462,82 @@
               : 'Emergency containment shutters sealed the sector before you could escape. Move faster next attempt!'
             : 'The corridors claimed another survivor. Time your movements around patrolling stalkers and voltage arcs.';
         }
+        if (lossSector) lossSector.textContent = `LVL ${info?.level ?? game.state.level}`;
+        if (lossTime) lossTime.textContent = formatTime(info?.playTime ?? 0);
+        if (lossScore) lossScore.textContent = String(info?.score ?? 0);
       },
       onLevelComplete: (summary) => {
         completedLevel = summary.level;
-        const isLevel5 = summary.level === 5;
+        const lvlKey = String(summary.level);
+        const prevBest = progress.bestScores[lvlKey] || 0;
+        const isNewRecord = summary.totalScore > prevBest;
+
+        progress.cleared[lvlKey] = true;
+        progress.bestScores[lvlKey] = Math.max(prevBest, summary.totalScore);
+        saveProgress(progress);
+        syncProgressPills();
+
+        const renderBreakdown = (container) => {
+          if (!container) return;
+          container.innerHTML = '';
+          const chips = [
+            `ACTIONS +${summary.actionScore}`,
+            `CLEAR +${summary.clearBonus}`,
+            `HEALTH +${summary.healthBonus}`,
+            `SPEED +${summary.timeBonus}`,
+          ];
+          for (const text of chips) {
+            const span = document.createElement('span');
+            span.className = 'breakdown-chip';
+            span.textContent = text;
+            container.appendChild(span);
+          }
+        };
+
+        if (summary.level === 5) {
+          victoryRecord?.classList.toggle('hidden', !isNewRecord);
+          if (victoryCampaign) victoryCampaign.textContent = String(summary.campaignScore);
+          if (victoryRank) victoryRank.textContent = summary.rank;
+          if (victoryScore) victoryScore.textContent = String(summary.totalScore);
+          if (victoryTime) victoryTime.textContent = formatTime(summary.playTime);
+          renderBreakdown(victoryBreakdown);
+          return;
+        }
+
         const isLevel4 = summary.level === 4;
         const isLevel3 = summary.level === 3;
         const isLevel2 = summary.level === 2;
 
         if (completeEyebrow) {
-          completeEyebrow.textContent = isLevel5
-            ? 'ALL 5 SECTORS CLEARED // FINAL ESCAPE COMPLETE'
-            : isLevel4
-              ? 'SECTOR 07 // LEVEL 4 CLEARED'
-              : isLevel3
-                ? 'SECTOR 06 // LEVEL 3 CLEARED'
-                : isLevel2
-                  ? 'SECTOR 05 // LEVEL 2 CLEARED'
-                  : 'SECTOR 04 // LEVEL 1 CLEARED';
+          completeEyebrow.textContent = isLevel4
+            ? 'SECTOR 07 // LEVEL 4 CLEARED'
+            : isLevel3
+              ? 'SECTOR 06 // LEVEL 3 CLEARED'
+              : isLevel2
+                ? 'SECTOR 05 // LEVEL 2 CLEARED'
+                : 'SECTOR 04 // LEVEL 1 CLEARED';
         }
         if (completeTitle) {
-          completeTitle.textContent = isLevel5
-            ? 'FREEDOM — HOSPITAL ESCAPED'
-            : isLevel4
-              ? 'POWER BASEMENT CONQUERED'
-              : isLevel3
-                ? 'MEDICAL WARD ESCAPED'
-                : isLevel2
-                  ? 'DARK CORRIDOR SURVIVED'
-                  : 'ABANDONED ENTRANCE ESCAPED';
+          completeTitle.textContent = isLevel4
+            ? 'POWER BASEMENT CONQUERED'
+            : isLevel3
+              ? 'MEDICAL WARD ESCAPED'
+              : isLevel2
+                ? 'DARK CORRIDOR SURVIVED'
+                : 'ABANDONED ENTRANCE ESCAPED';
         }
         if (completeSubtitle) {
-          completeSubtitle.textContent = isLevel5
-            ? 'You restored emergency power, bypassed the final bio-lock, and escaped St. Jude Psychiatric Annex alive!'
-            : isLevel4
-              ? 'You restored backup power, outran the turbine overload, and escaped the Power Basement!'
-              : isLevel3
-                ? 'You restored the medical relays, recovered all hidden samples, and unlocked the Quarantine Bio-Lift!'
-                : isLevel2
-                  ? 'You outmaneuvered the stalkers and high-voltage arcs to reach the Evacuation Stairwell.'
-                  : 'You bypassed the emergency lockdown and reached the Exit Airlock extraction lift.';
+          completeSubtitle.textContent = isLevel4
+            ? 'You restored backup power, outran the turbine overload, and escaped the Power Basement!'
+            : isLevel3
+              ? 'You restored the medical relays, recovered all hidden samples, and unlocked the Quarantine Bio-Lift!'
+              : isLevel2
+                ? 'You outmaneuvered the stalkers and high-voltage arcs to reach the Evacuation Stairwell.'
+                : 'You bypassed the emergency lockdown and reached the Exit Airlock extraction lift.';
         }
 
         if (nextLevelButton) {
-          nextLevelButton.classList.toggle('hidden', isLevel5);
+          nextLevelButton.classList.remove('hidden');
           nextLevelButton.textContent = isLevel4
             ? 'Next: Level 5'
             : isLevel3
@@ -496,16 +547,12 @@
                 : 'Next: Level 2';
         }
 
-        const lvlKey = String(summary.level);
-        progress.cleared[lvlKey] = true;
-        progress.bestScores[lvlKey] = Math.max(progress.bestScores[lvlKey] || 0, summary.totalScore);
-        saveProgress(progress);
-        syncProgressPills();
-
+        completeRecord?.classList.toggle('hidden', !isNewRecord);
         if (statScore) statScore.textContent = String(summary.totalScore);
         if (statRank) statRank.textContent = summary.rank;
         if (statTime) statTime.textContent = formatTime(summary.playTime);
         if (statCampaign) statCampaign.textContent = String(summary.campaignScore);
+        renderBreakdown(completeBreakdown);
       },
       onFpsUpdate: (fps) => {
         if (hudFps) {
@@ -691,6 +738,18 @@
       playSectorTransition(game.state.level, () => game.replayLevel());
     });
     completeMenuButton?.addEventListener('click', () => {
+      game.playUiSound();
+      game.reset();
+    });
+    victoryNewRunButton?.addEventListener('click', () => {
+      game.playUiSound();
+      playSectorTransition(1, () => game.navigateToLevel(1));
+    });
+    victoryReplayButton?.addEventListener('click', () => {
+      game.playUiSound();
+      playSectorTransition(5, () => game.replayLevel(5));
+    });
+    victoryMenuButton?.addEventListener('click', () => {
       game.playUiSound();
       game.reset();
     });

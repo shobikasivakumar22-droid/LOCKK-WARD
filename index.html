@@ -422,14 +422,18 @@
         </div>
       </section>
 
-      <!-- Level Completion Screen -->
+      <!-- Level Completion Screen (Levels 1-4) -->
       <section id="level-complete-screen" class="overlay hidden" aria-label="Level Completed">
         <div class="overlay-card overlay-card--complete">
-          <p id="complete-eyebrow" class="eyebrow eyebrow--success">SECTOR 04 // LEVEL 1 CLEARED</p>
-          <h2 id="complete-title" class="overlay-title">ABANDONED ENTRANCE ESCAPED</h2>
+          <div class="result-badge-row">
+            <span id="complete-eyebrow" class="eyebrow eyebrow--success">SECTOR 04 // LEVEL 1 CLEARED</span>
+            <span id="complete-record" class="record-tag hidden">NEW RECORD</span>
+          </div>
+          <h2 id="complete-title" class="overlay-title overlay-title--glow">ABANDONED ENTRANCE ESCAPED</h2>
           <p id="complete-subtitle" class="complete-subtitle">
             You bypassed the emergency lockdown and reached the Exit Airlock extraction lift.
           </p>
+
           <div class="complete-stats">
             <div class="stat-box">
               <span class="stat-label">LEVEL SCORE</span>
@@ -448,24 +452,97 @@
               <span id="stat-campaign" class="stat-value">0</span>
             </div>
           </div>
+
+          <div id="complete-breakdown" class="score-breakdown"></div>
+
           <div class="actions">
-            <button id="btn-next-level" class="btn-primary" type="button">Next: Level 2</button>
+            <button id="btn-next-level" class="btn-primary btn-primary--pulse" type="button">Next: Level 2</button>
             <button id="btn-replay" class="btn-secondary" type="button">Replay Level</button>
             <button id="btn-complete-menu" class="btn-secondary" type="button">Main Menu</button>
           </div>
         </div>
       </section>
 
+      <!-- Final Victory Screen (Level 5 Cleared) -->
+      <section id="final-victory-screen" class="overlay overlay--victory hidden" aria-label="Final Victory">
+        <div class="overlay-card overlay-card--victory">
+          <div class="victory-crest" aria-hidden="true">
+            <div class="victory-ring"></div>
+            <svg class="victory-icon" viewBox="0 0 24 24">
+              <path fill="currentColor" d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91c4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41l2.12 2.12l4.24-4.24l1.41 1.41l-5.64 5.66z"/>
+            </svg>
+          </div>
+
+          <div class="result-badge-row">
+            <p class="eyebrow eyebrow--victory">ALL 5 SECTORS CLEARED // CONTAINMENT BREACHED</p>
+            <span id="victory-record" class="record-tag hidden">NEW RECORD</span>
+          </div>
+          <h2 class="overlay-title overlay-title--victory">FINAL VICTORY</h2>
+          <p class="complete-subtitle">
+            Emergency power restored and the Final Exit unlocked. You survived St. Jude Psychiatric Annex and escaped into the night!
+          </p>
+
+          <div class="complete-stats">
+            <div class="stat-box stat-box--gold">
+              <span class="stat-label">FINAL CAMPAIGN</span>
+              <span id="victory-campaign" class="stat-value stat-value--rank">0</span>
+            </div>
+            <div class="stat-box stat-box--gold">
+              <span class="stat-label">FINAL RANK</span>
+              <span id="victory-rank" class="stat-value stat-value--rank">S</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">LEVEL 5 SCORE</span>
+              <span id="victory-score" class="stat-value">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">LEVEL 5 TIME</span>
+              <span id="victory-time" class="stat-value">00:00</span>
+            </div>
+          </div>
+
+          <div id="victory-breakdown" class="score-breakdown"></div>
+
+          <div class="actions">
+            <button id="btn-victory-newrun" class="btn-primary btn-primary--pulse" type="button">Play Again (Lvl 1)</button>
+            <button id="btn-victory-replay" class="btn-secondary" type="button">Replay Level 5</button>
+            <button id="btn-victory-menu" class="btn-secondary" type="button">Main Menu</button>
+          </div>
+        </div>
+      </section>
+
       <!-- Game Over Screen -->
-      <section id="game-over-screen" class="overlay hidden" aria-label="Game Over">
+      <section id="game-over-screen" class="overlay overlay--danger hidden" aria-label="Game Over">
         <div class="overlay-card overlay-card--danger">
+          <div class="flatline-monitor" aria-hidden="true">
+            <svg class="flatline-svg" viewBox="0 0 240 44">
+              <polyline class="flatline-trace" points="0,24 38,24 48,14 56,34 64,6 74,38 82,24 240,24" />
+            </svg>
+          </div>
+
           <p id="gameover-eyebrow" class="eyebrow">VITAL SIGNS LOST // FLATLINE</p>
-          <h2 id="gameover-title" class="overlay-title">CAUGHT IN THE DARK</h2>
+          <h2 id="gameover-title" class="overlay-title overlay-title--danger">CAUGHT IN THE DARK</h2>
           <p id="gameover-subtitle" class="complete-subtitle">
             The corridors claimed another survivor. Time your movements around patrolling stalkers and voltage arcs.
           </p>
+
+          <div class="loss-stats">
+            <div class="stat-box stat-box--danger">
+              <span class="stat-label">SECTOR</span>
+              <span id="loss-sector" class="stat-value stat-value--danger">LVL 1</span>
+            </div>
+            <div class="stat-box stat-box--danger">
+              <span class="stat-label">SURVIVED</span>
+              <span id="loss-time" class="stat-value stat-value--danger">00:00</span>
+            </div>
+            <div class="stat-box stat-box--danger">
+              <span class="stat-label">SCORE</span>
+              <span id="loss-score" class="stat-value stat-value--danger">0</span>
+            </div>
+          </div>
+
           <div class="actions">
-            <button id="btn-retry" class="btn-primary" type="button">Retry Level</button>
+            <button id="btn-retry" class="btn-danger-solid" type="button">Retry Level</button>
             <button id="btn-gameover-menu" class="btn-secondary" type="button">Main Menu</button>
           </div>
         </div>

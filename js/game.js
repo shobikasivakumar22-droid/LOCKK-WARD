@@ -355,10 +355,19 @@
           this.audio.setAmbientActive(false);
           this.audio.play('game_over');
           this.input.reset();
-          this.hooks.onGameOver?.(overloadExpired || levelTimeExpired ? 'timeout' : 'damage');
+          this.hooks.onGameOver?.({
+            reason: overloadExpired || levelTimeExpired ? 'timeout' : 'damage',
+            level: this.state.level,
+            levelName: this.state.environment.levelName,
+            roomName: this.currentRoomName,
+            playTime: this.state.playTime,
+            score: this.state.player.score,
+            doorsUnlocked: this.state.player.doorsUnlocked,
+          });
           this.hooks.onStateChange?.(this.state.mode);
         } else if (this.state.player.levelCompleted) {
-          this.state.mode = GAME_STATES.LEVEL_COMPLETE;
+          this.state.mode =
+            this.state.level === 5 ? GAME_STATES.VICTORY : GAME_STATES.LEVEL_COMPLETE;
           this.audio.setAmbientActive(false);
           this.audio.play('level_complete');
           this.input.reset();
