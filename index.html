@@ -215,6 +215,14 @@
               <button class="level-pill level-pill--final" type="button" data-level="5">LVL 5 · FINAL ESCAPE</button>
             </div>
 
+            <p id="save-status-line" class="save-status-line">SECTOR 04 UNLOCKED · NEW RUN READY</p>
+
+            <button id="btn-continue" class="menu-btn menu-btn--continue hidden" type="button">
+              <span class="menu-btn-index">00</span>
+              <span id="btn-continue-label" class="menu-btn-label">Continue · Level 1</span>
+              <span class="menu-btn-arrow" aria-hidden="true">&rarr;</span>
+            </button>
+
             <button id="btn-play" class="menu-btn menu-btn--primary" type="button">
               <span class="menu-btn-index">01</span>
               <span class="menu-btn-label">Play</span>
@@ -348,7 +356,8 @@
             </div>
 
             <div class="panel-actions">
-              <button id="btn-reset-settings" class="btn-secondary" type="button">Reset Defaults</button>
+              <button id="btn-reset-progress" class="btn-secondary btn-danger-outline" type="button">Clear Saved Progress</button>
+              <button id="btn-reset-settings" class="btn-secondary" type="button">Reset Settings</button>
             </div>
           </div>
 
@@ -583,6 +592,7 @@
   </main>
 
   <script defer src="js/config.js"></script>
+  <script defer src="js/storage.js"></script>
   <script defer src="js/audio.js"></script>
   <script defer src="js/environment.js"></script>
   <script defer src="js/collision.js"></script>

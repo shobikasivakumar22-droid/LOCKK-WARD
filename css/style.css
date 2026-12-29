@@ -558,6 +558,39 @@ body {
   box-shadow: 0 0 16px rgba(255, 42, 85, 0.35);
 }
 
+.level-pill.is-locked {
+  opacity: 0.46;
+  cursor: not-allowed;
+  border-color: rgba(148, 163, 184, 0.2);
+  color: rgba(148, 163, 184, 0.65);
+}
+
+.level-pill.is-locked::after {
+  content: " · LOCKED";
+  font-size: 0.56rem;
+  color: rgba(255, 107, 139, 0.72);
+}
+
+.save-status-line {
+  font-family: var(--font-display);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  color: #9cb5ad;
+  text-align: center;
+  padding: 0.2rem 0.4rem;
+  border-left: 2px solid var(--neon-cyan);
+  background: rgba(5, 12, 14, 0.65);
+}
+
+.menu-btn--continue {
+  border-color: rgba(0, 245, 184, 0.62);
+  background: linear-gradient(90deg, rgba(6, 36, 32, 0.94), rgba(10, 22, 24, 0.88));
+  box-shadow:
+    0 0 22px rgba(0, 245, 184, 0.26),
+    0 10px 26px rgba(0, 0, 0, 0.78),
+    inset 0 0 18px rgba(0, 245, 184, 0.14);
+}
+
 .overlay-card--danger {
   border-color: rgba(255, 42, 85, 0.55);
   box-shadow:
@@ -1587,7 +1620,9 @@ kbd {
 .panel-actions {
   margin-top: 1.15rem;
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
 }
 
 /* Credits List */

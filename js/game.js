@@ -143,8 +143,8 @@
      * Transitions from title or starts the currently loaded level.
      * @param {number} [level]
      */
-    start(level = this.selectedLevel) {
-      if (this.state.mode === GAME_STATES.TITLE) {
+    start(level = this.selectedLevel, preserveCampaign = false) {
+      if (!preserveCampaign && this.state.mode === GAME_STATES.TITLE) {
         this.campaignScore = 0;
         this.levelStartCampaignScore = 0;
       }
@@ -166,6 +166,20 @@
     }
 
     /**
+     * Continues from a saved level and campaign score stored in localStorage.
+     * @param {number} level
+     * @param {number} [savedCampaignScore=0]
+     */
+    continueRun(level, savedCampaignScore = 0) {
+      this.input.reset();
+      this.campaignScore = savedCampaignScore;
+      this.levelStartCampaignScore = savedCampaignScore;
+      this.selectedLevel = level;
+      this.state = this._createInitialState(level);
+      this.start(level, true);
+    }
+
+    /**
      * Restarts the active level cleanly without double-counting campaign score.
      * @param {number} [level=this.state.level]
      */
@@ -178,7 +192,7 @@
       }
       this.selectedLevel = level;
       this.state = this._createInitialState(level);
-      this.start(level);
+      this.start(level, true);
     }
 
     /**
@@ -191,7 +205,7 @@
       this.levelStartCampaignScore = 0;
       this.selectedLevel = level;
       this.state = this._createInitialState(level);
-      this.start(level);
+      this.start(level, true);
     }
 
     /**

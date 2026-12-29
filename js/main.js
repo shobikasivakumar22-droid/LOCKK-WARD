@@ -1,6 +1,6 @@
 (() => {
   const LockedWard = (window.LockedWard = window.LockedWard || {});
-  const { CONFIG, GAME_STATES, Game } = LockedWard;
+  const { CONFIG, GAME_STATES, ProgressStorage, Game } = LockedWard;
 
   const PANEL_META = {
     'panel-instruction': { eyebrow: 'SURVIVAL BRIEFING', title: 'INSTRUCTION' },
@@ -21,28 +21,6 @@
   function saveSettings(settings) {
     try {
       window.localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(settings));
-    } catch {
-      // Ignore storage errors in restricted contexts
-    }
-  }
-
-  function loadProgress() {
-    try {
-      const raw = window.localStorage.getItem(CONFIG.PROGRESS_KEY);
-      if (!raw) return { cleared: {}, bestScores: {} };
-      const parsed = JSON.parse(raw);
-      return {
-        cleared: parsed.cleared || {},
-        bestScores: parsed.bestScores || {},
-      };
-    } catch {
-      return { cleared: {}, bestScores: {} };
-    }
-  }
-
-  function saveProgress(progress) {
-    try {
-      window.localStorage.setItem(CONFIG.PROGRESS_KEY, JSON.stringify(progress));
     } catch {
       // Ignore storage errors in restricted contexts
     }
@@ -123,7 +101,11 @@
     const statCampaign = document.getElementById('stat-campaign');
 
     const levelPills = document.querySelectorAll('[data-level]');
+    const saveStatusLine = document.getElementById('save-status-line');
+    const continueButton = document.getElementById('btn-continue');
+    const continueLabel = document.getElementById('btn-continue-label');
     const playButton = document.getElementById('btn-play');
+    const resetProgressButton = document.getElementById('btn-reset-progress');
     const muteButton = document.getElementById('btn-mute');
     const iconAudioOn = document.getElementById('icon-audio-on');
     const iconAudioOff = document.getElementById('icon-audio-off');
@@ -193,8 +175,9 @@
     let pendingConfirmAction = null;
     let keypadCode = '';
     let completedLevel = 1;
+    let resetConfirmTimer = null;
     let settings = loadSettings();
-    let progress = loadProgress();
+    const progressStore = new ProgressStorage();
     let activeRoomName = 'ABANDONED ENTRANCE';
 
     const isTouchCapable = () =>
@@ -228,18 +211,47 @@
     };
 
     const syncProgressPills = () => {
+      const data = progressStore.data;
+
       levelPills.forEach((pill) => {
-        const lvl = pill.getAttribute('data-level');
-        const cleared = Boolean(lvl && progress.cleared[lvl]);
+        const lvl = Number(pill.getAttribute('data-level'));
+        const unlocked = progressStore.isUnlocked(lvl);
+        const cleared = Boolean(data.cleared[String(lvl)]);
+        const best = data.bestScores[String(lvl)] || 0;
+        const rank = data.bestRanks[String(lvl)];
+
+        pill.classList.toggle('is-locked', !unlocked);
         pill.classList.toggle('is-cleared', cleared);
-        const best = lvl ? progress.bestScores[lvl] : 0;
-        pill.title = best ? `Best Score: ${best}` : 'Not cleared yet';
+        pill.disabled = !unlocked;
+        pill.title = !unlocked
+          ? `Clear Level ${lvl - 1} to unlock`
+          : best
+            ? `Best Score: ${best}${rank ? ` (Rank ${rank})` : ''}`
+            : 'Unlocked — Ready to play';
       });
+
       pauseNavPills.forEach((pill) => {
-        const lvl = pill.getAttribute('data-nav-level');
-        const cleared = Boolean(lvl && progress.cleared[lvl]);
+        const lvl = Number(pill.getAttribute('data-nav-level'));
+        const unlocked = progressStore.isUnlocked(lvl);
+        const cleared = Boolean(data.cleared[String(lvl)]);
+
+        pill.classList.toggle('is-locked', !unlocked);
         pill.classList.toggle('is-cleared', cleared);
+        pill.disabled = !unlocked;
       });
+
+      const showContinue = progressStore.canContinue();
+      continueButton?.classList.toggle('hidden', !showContinue);
+      if (continueLabel) {
+        continueLabel.textContent = `Continue · Level ${data.currentLevel}`;
+      }
+      if (saveStatusLine) {
+        const clearedCount = Object.keys(data.cleared).length;
+        saveStatusLine.textContent =
+          data.totalEscapes > 0
+            ? `UNLOCKED: ${data.unlockedLevel}/5 · ESCAPES: ${data.totalEscapes} · BEST CAMPAIGN: ${data.bestCampaignScore}`
+            : `UNLOCKED: LEVEL ${data.unlockedLevel}/5 · CLEARED: ${clearedCount}/5${data.savedCampaignScore ? ` · RUN SCORE: ${data.savedCampaignScore}` : ''}`;
+      }
     };
 
     const renderKeypadDisplay = () => {
@@ -323,6 +335,7 @@
       if (mode === GAME_STATES.TITLE) {
         isEntering = false;
         titleScreen?.classList.remove('is-entering');
+        syncProgressPills();
       } else {
         closePanel();
       }
@@ -490,13 +503,7 @@
       },
       onLevelComplete: (summary) => {
         completedLevel = summary.level;
-        const lvlKey = String(summary.level);
-        const prevBest = progress.bestScores[lvlKey] || 0;
-        const isNewRecord = summary.totalScore > prevBest;
-
-        progress.cleared[lvlKey] = true;
-        progress.bestScores[lvlKey] = Math.max(prevBest, summary.totalScore);
-        saveProgress(progress);
+        const { isNewRecord } = progressStore.recordLevelClear(summary);
         syncProgressPills();
 
         const renderBreakdown = (container) => {
@@ -671,11 +678,18 @@
       }, 260);
     };
 
-    const enterWard = () => {
+    const enterWard = (useContinue = false) => {
       if (isEntering || activePanelId || game.state.mode !== GAME_STATES.TITLE) return;
       isEntering = true;
       titleScreen?.classList.add('is-entering');
-      playSectorTransition(game.selectedLevel, () => game.start());
+      if (useContinue) {
+        const targetLvl = progressStore.data.currentLevel;
+        const savedScore = progressStore.data.savedCampaignScore;
+        playSectorTransition(targetLvl, () => game.continueRun(targetLvl, savedScore));
+      } else {
+        progressStore.setCurrentLevel(game.selectedLevel);
+        playSectorTransition(game.selectedLevel, () => game.start());
+      }
     };
 
     const submitKeypad = () => {
@@ -694,16 +708,24 @@
 
     levelPills.forEach((pill) => {
       pill.addEventListener('click', () => {
-        game.playUiSound();
         const level = Number(pill.getAttribute('data-level'));
+        if (!progressStore.isUnlocked(level)) return;
+        game.playUiSound();
         game.setSelectedLevel(level);
+        progressStore.setCurrentLevel(level);
+        syncProgressPills();
         levelPills.forEach((btn) => btn.classList.toggle('is-selected', btn === pill));
       });
     });
 
+    continueButton?.addEventListener('click', () => {
+      game.playUiSound();
+      enterWard(true);
+    });
+
     playButton?.addEventListener('click', () => {
       game.playUiSound();
-      enterWard();
+      enterWard(false);
     });
     muteButton?.addEventListener('click', toggleMute);
     pauseButton?.addEventListener('click', () => {
@@ -731,15 +753,16 @@
     });
     pauseNavPills.forEach((pill) => {
       pill.addEventListener('click', () => {
-        game.playUiSound();
         const targetLvl = Number(pill.getAttribute('data-nav-level'));
-        if (!targetLvl) return;
+        if (!targetLvl || !progressStore.isUnlocked(targetLvl)) return;
+        game.playUiSound();
         if (targetLvl === game.state.level) {
           requestPauseAction(`Restart Level ${targetLvl}?`, () => {
             playSectorTransition(targetLvl, () => game.navigateToLevel(targetLvl));
           });
         } else {
           requestPauseAction(`Leave Level ${game.state.level} and jump to Level ${targetLvl}?`, () => {
+            progressStore.setCurrentLevel(targetLvl);
             playSectorTransition(targetLvl, () => game.navigateToLevel(targetLvl));
           });
         }
@@ -874,6 +897,33 @@
     touchToggle?.addEventListener('change', () => {
       if (touchToggle instanceof HTMLInputElement) {
         applySettings({ ...settings, touchControls: touchToggle.checked });
+      }
+    });
+
+    resetProgressButton?.addEventListener('click', () => {
+      game.playUiSound();
+      if (resetProgressButton.dataset.confirming !== 'true') {
+        resetProgressButton.dataset.confirming = 'true';
+        resetProgressButton.textContent = 'Confirm Clear?';
+        window.clearTimeout(resetConfirmTimer);
+        resetConfirmTimer = window.setTimeout(() => {
+          resetProgressButton.dataset.confirming = 'false';
+          resetProgressButton.textContent = 'Clear Saved Progress';
+        }, 3000);
+        return;
+      }
+
+      window.clearTimeout(resetConfirmTimer);
+      resetProgressButton.dataset.confirming = 'false';
+      resetProgressButton.textContent = 'Clear Saved Progress';
+      progressStore.resetAll();
+      game.setSelectedLevel(1);
+      syncProgressPills();
+      levelPills.forEach((btn) =>
+        btn.classList.toggle('is-selected', Number(btn.getAttribute('data-level')) === 1)
+      );
+      if (game.state.mode !== GAME_STATES.TITLE) {
+        game.reset();
       }
     });
 
@@ -1018,6 +1068,13 @@
     );
 
     applySettings(settings);
+    game.setSelectedLevel(progressStore.data.currentLevel);
+    levelPills.forEach((btn) =>
+      btn.classList.toggle(
+        'is-selected',
+        Number(btn.getAttribute('data-level')) === progressStore.data.currentLevel
+      )
+    );
     syncProgressPills();
     game.init();
   }
