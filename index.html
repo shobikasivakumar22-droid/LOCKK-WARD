@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Locked Ward</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <main class="viewport" aria-label="Locked Ward Game">
+    <div class="game-shell">
+      <canvas id="game-canvas" width="1280" height="720" aria-label="Locked Ward Game Canvas"></canvas>
+
+      <!-- Minimal HUD -->
+      <header id="hud" class="hud hidden" aria-live="polite">
+        <div class="hud-left">
+          <span class="hud-tag">WARD B // SECTOR 04</span>
+          <span id="hud-status" class="hud-status">INITIALIZED</span>
+        </div>
+        <div class="hud-right">
+          <span id="hud-fps" class="hud-fps">60 FPS</span>
+          <button id="btn-pause" class="btn-icon" type="button" title="Pause (Esc / P)">II</button>
+        </div>
+      </header>
+
+      <!-- Title Overlay -->
+      <section id="title-screen" class="overlay" aria-label="Title Screen">
+        <div class="overlay-card">
+          <p class="eyebrow">CASE FILE #409 // CONTAINMENT BREACH</p>
+          <h1 class="game-title">LOCKED WARD</h1>
+          <p class="subtitle">
+            Power is failing on Floor 4. Find a way out before the locks seal permanently.
+          </p>
+          <div class="actions">
+            <button id="btn-start" class="btn-primary" type="button">Enter the Ward</button>
+          </div>
+          <p class="controls-hint">
+            <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span>
+            <span><kbd>Mouse</kbd> Aim Light</span>
+            <span><kbd>Esc</kbd> Pause</span>
+          </p>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="pause-screen" class="overlay hidden" aria-label="Pause Screen">
+        <div class="overlay-card">
+          <p class="eyebrow">SIMULATION SUSPENDED</p>
+          <h2 class="overlay-title">PAUSED</h2>
+          <div class="actions">
+            <button id="btn-resume" class="btn-primary" type="button">Resume</button>
+            <button id="btn-restart" class="btn-secondary" type="button">Return to Title</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script defer src="js/config.js"></script>
+  <script defer src="js/input.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/game.js"></script>
+  <script defer src="js/main.js"></script>
+</body>
+</html>
