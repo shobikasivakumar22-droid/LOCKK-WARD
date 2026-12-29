@@ -63,6 +63,9 @@
     const canvas = document.getElementById('game-canvas');
     const scanlinesEl = document.getElementById('fx-scanlines');
     const dangerPulseEl = document.getElementById('fx-danger-pulse');
+    const levelTransitionEl = document.getElementById('fx-level-transition');
+    const transitionEyebrow = document.getElementById('transition-eyebrow');
+    const transitionTitle = document.getElementById('transition-title');
     const hud = document.getElementById('hud');
     const hudLevelTag = document.getElementById('hud-level-tag');
     const hudStatus = document.getElementById('hud-status');
@@ -466,13 +469,43 @@
       }
     };
 
+    const LEVEL_TITLES = {
+      1: 'LEVEL 1: ABANDONED ENTRANCE',
+      2: 'LEVEL 2: DARK CORRIDOR',
+      3: 'LEVEL 3: MEDICAL WARD',
+      4: 'LEVEL 4: POWER BASEMENT',
+      5: 'LEVEL 5: FINAL ESCAPE',
+    };
+
+    const playSectorTransition = (level, onMidpoint) => {
+      if (!levelTransitionEl) {
+        onMidpoint();
+        return;
+      }
+      if (transitionEyebrow) transitionEyebrow.textContent = `ENTERING SECTOR 0${level + 3}`;
+      if (transitionTitle) transitionTitle.textContent = LEVEL_TITLES[level] || LEVEL_TITLES[1];
+
+      levelTransitionEl.classList.remove('hidden');
+      window.requestAnimationFrame(() => {
+        levelTransitionEl.classList.add('is-visible');
+      });
+
+      window.setTimeout(() => {
+        onMidpoint();
+        window.setTimeout(() => {
+          levelTransitionEl.classList.remove('is-visible');
+          window.setTimeout(() => {
+            levelTransitionEl.classList.add('hidden');
+          }, 320);
+        }, 420);
+      }, 260);
+    };
+
     const enterWard = () => {
       if (isEntering || activePanelId || game.state.mode !== GAME_STATES.TITLE) return;
       isEntering = true;
       titleScreen?.classList.add('is-entering');
-      window.setTimeout(() => {
-        game.start();
-      }, 360);
+      playSectorTransition(game.selectedLevel, () => game.start());
     };
 
     const submitKeypad = () => {
@@ -501,10 +534,17 @@
     pauseButton?.addEventListener('click', () => game.togglePause());
     resumeButton?.addEventListener('click', () => game.togglePause());
     restartButton?.addEventListener('click', () => game.reset());
-    nextLevelButton?.addEventListener('click', () => game.replayLevel(completedLevel + 1));
-    replayButton?.addEventListener('click', () => game.replayLevel());
+    nextLevelButton?.addEventListener('click', () => {
+      const nextLvl = completedLevel + 1;
+      playSectorTransition(nextLvl, () => game.replayLevel(nextLvl));
+    });
+    replayButton?.addEventListener('click', () => {
+      playSectorTransition(game.state.level, () => game.replayLevel());
+    });
     completeMenuButton?.addEventListener('click', () => game.reset());
-    retryButton?.addEventListener('click', () => game.replayLevel());
+    retryButton?.addEventListener('click', () => {
+      playSectorTransition(game.state.level, () => game.replayLevel());
+    });
     gameOverMenuButton?.addEventListener('click', () => game.reset());
 
     // Keypad puzzle modal events

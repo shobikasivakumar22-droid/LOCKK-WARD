@@ -63,11 +63,10 @@
       const { CANVAS_WIDTH, CANVAS_HEIGHT } = CONFIG;
       const env = state.environment;
 
-      ctx.fillStyle = '#040607';
-      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-
+      this._drawLevelBackdrop(env, state.elapsedTime);
       this._drawRooms(env.rooms);
-      this._drawDecorations(env.decorations);
+      this._drawMedicalIllustrations(env, state.elapsedTime);
+      this._drawDecorations(env.decorations, state.elapsedTime);
       this._drawAnimatedFloorShadows(env, state.elapsedTime);
       this._drawConduits(env.conduits, env.switches, env.powerRestored, state.elapsedTime);
       this._drawShockZones(env.shockZones, state.elapsedTime);
@@ -79,6 +78,7 @@
       this._drawHiddenObjects(env.hiddenObjects, state.player, state.aimTarget, state.elapsedTime);
       this._drawKeys(env.keys, state.elapsedTime);
       this._drawBatteries(env.batteries, state.elapsedTime);
+      this._drawNeonWallStrips(env.rooms, state.elapsedTime);
       this._drawObjectGlows(env, state.elapsedTime);
       this._drawAmbientLights(env.lights, state.elapsedTime, state.flickerEnabled, state.lampIntensity);
       this._drawEmergencyLights(env.emergencyLights, state.elapsedTime);
@@ -96,6 +96,186 @@
       this._drawVignette();
       this._drawDamageFlash(state.player.damageFlashTimer);
       this._drawInteractionPrompt(state.player);
+    }
+
+    _drawLevelBackdrop(env, elapsedTime) {
+      const { ctx } = this;
+      const { CANVAS_WIDTH, CANVAS_HEIGHT } = CONFIG;
+
+      const themeMap = {
+        1: { top: '#051214', bottom: '#030809', grid: 'rgba(0, 245, 184, 0.055)', glow: 'rgba(0, 245, 184, 0.14)' },
+        2: { top: '#11060b', bottom: '#040407', grid: 'rgba(255, 42, 85, 0.05)', glow: 'rgba(255, 42, 85, 0.14)' },
+        3: { top: '#06131c', bottom: '#040910', grid: 'rgba(56, 189, 248, 0.06)', glow: 'rgba(56, 189, 248, 0.16)' },
+        4: { top: '#141006', bottom: '#050709', grid: 'rgba(251, 191, 36, 0.055)', glow: 'rgba(251, 191, 36, 0.15)' },
+        5: { top: '#120710', bottom: '#041012', grid: 'rgba(0, 245, 184, 0.06)', glow: 'rgba(255, 42, 85, 0.15)' },
+      };
+      const theme = themeMap[env.level] || themeMap[1];
+
+      const bgGrad = ctx.createLinearGradient(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      bgGrad.addColorStop(0, theme.top);
+      bgGrad.addColorStop(1, theme.bottom);
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+      // Subtle architectural blueprint grid outside walls
+      ctx.strokeStyle = theme.grid;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = 0; x <= CANVAS_WIDTH; x += 48) {
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, CANVAS_HEIGHT);
+      }
+      for (let y = 0; y <= CANVAS_HEIGHT; y += 48) {
+        ctx.moveTo(0, y);
+        ctx.lineTo(CANVAS_WIDTH, y);
+      }
+      ctx.stroke();
+
+      // Animated rain streaks outside exterior windows on Levels 1, 3, and 5
+      if (env.windows && env.windows.length > 0) {
+        ctx.strokeStyle = theme.glow;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (let i = 0; i < 18; i++) {
+          const rx = ((i * 73 + elapsedTime * 65) % CANVAS_WIDTH);
+          const ry = ((i * 41 + elapsedTime * 210) % CANVAS_HEIGHT);
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx - 4, ry + 12);
+        }
+        ctx.stroke();
+      }
+    }
+
+    _drawMedicalIllustrations(env, elapsedTime) {
+      const { ctx } = this;
+
+      for (const room of env.rooms) {
+        const cx = room.x + room.w * 0.5;
+        const cy = room.y + room.h * 0.5;
+        const pulse = 0.65 + 0.35 * Math.sin(elapsedTime * 2.6 + room.x);
+
+        ctx.save();
+
+        if (room.id.includes('lab') || room.id.includes('pharmacy') || room.id.includes('surgical')) {
+          // Animated glowing DNA double-helix medical illustration
+          const hx = room.x + room.w - 42;
+          const hy = room.y + 34;
+          ctx.globalAlpha = 0.42;
+          for (let i = 0; i < 7; i++) {
+            const yOff = i * 9;
+            const wave = Math.sin(elapsedTime * 2.8 + i * 0.8) * 11;
+            ctx.strokeStyle = i % 2 === 0 ? '#22d3ee' : '#a78bfa';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(hx - wave, hy + yOff);
+            ctx.lineTo(hx + wave, hy + yOff);
+            ctx.stroke();
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(hx - wave, hy + yOff, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#c084fc';
+            ctx.beginPath();
+            ctx.arc(hx + wave, hy + yOff, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (room.id.includes('ward') || room.id.includes('icu') || room.id.includes('triage')) {
+          // Glowing medical heart & ECG pulse illustration
+          const ix = room.x + room.w - 48;
+          const iy = room.y + 42;
+          ctx.globalAlpha = 0.38 * pulse;
+          ctx.strokeStyle = '#fb7185';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(ix, iy + 8);
+          ctx.bezierCurveTo(ix - 14, iy - 4, ix - 10, iy - 16, ix, iy - 6);
+          ctx.bezierCurveTo(ix + 10, iy - 16, ix + 14, iy - 4, ix, iy + 8);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#2dd4bf';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(ix - 18, iy + 16);
+          ctx.lineTo(ix - 6, iy + 16);
+          ctx.lineTo(ix - 2, iy + 9);
+          ctx.lineTo(ix + 3, iy + 21);
+          ctx.lineTo(ix + 7, iy + 16);
+          ctx.lineTo(ix + 18, iy + 16);
+          ctx.stroke();
+        } else if (room.id.includes('blood') || room.id.includes('morgue') || room.id.includes('containment')) {
+          // Biohazard / Blood emblem floor illustration
+          ctx.globalAlpha = 0.25;
+          ctx.strokeStyle = '#fb7185';
+          ctx.lineWidth = 2;
+          for (let k = 0; k < 3; k++) {
+            const a = (k * Math.PI * 2) / 3 - Math.PI * 0.5;
+            ctx.beginPath();
+            ctx.arc(cx + Math.cos(a) * 10, cy + Math.sin(a) * 10, 11, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        } else if (room.id.includes('coolant') || room.id.includes('transformer') || room.id.includes('generator') || room.id.includes('substation')) {
+          // High-voltage lightning bolt schematic decal
+          const lx = room.x + room.w - 34;
+          const ly = room.y + 32;
+          ctx.globalAlpha = 0.4 * pulse;
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.moveTo(lx + 4, ly - 14);
+          ctx.lineTo(lx - 8, ly + 2);
+          ctx.lineTo(lx, ly + 2);
+          ctx.lineTo(lx - 4, ly + 16);
+          ctx.lineTo(lx + 10, ly - 2);
+          ctx.lineTo(lx + 2, ly - 2);
+          ctx.closePath();
+          ctx.fill();
+        } else if (room.id.includes('exit') || room.id.includes('stairwell') || room.id.includes('courtyard')) {
+          // Animated glowing exit chevrons pointing toward exitZone
+          if (env.exitZone) {
+            ctx.globalAlpha = 0.42 * pulse;
+            ctx.strokeStyle = '#00f5b8';
+            ctx.lineWidth = 2.5;
+            for (let c = 0; c < 3; c++) {
+              const offset = ((elapsedTime * 24 + c * 14) % 42) - 21;
+              const ay = env.exitZone.y - 54 + offset;
+              ctx.beginPath();
+              ctx.moveTo(env.exitZone.x - 10, ay - 6);
+              ctx.lineTo(env.exitZone.x, ay + 4);
+              ctx.lineTo(env.exitZone.x + 10, ay - 6);
+              ctx.stroke();
+            }
+          }
+        }
+
+        ctx.restore();
+      }
+    }
+
+    _drawNeonWallStrips(rooms, elapsedTime) {
+      const { ctx } = this;
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+
+      for (const room of rooms) {
+        const pulse = 0.65 + 0.35 * Math.sin(elapsedTime * 2.2 + room.y * 0.02);
+        ctx.strokeStyle = room.accentColor;
+        ctx.globalAlpha = 0.32 * pulse;
+        ctx.lineWidth = 2;
+
+        // Corner neon accent L-strips
+        const len = 26;
+        ctx.beginPath();
+        ctx.moveTo(room.x + 8, room.y + 8 + len);
+        ctx.lineTo(room.x + 8, room.y + 8);
+        ctx.lineTo(room.x + 8 + len, room.y + 8);
+
+        ctx.moveTo(room.x + room.w - 8 - len, room.y + room.h - 8);
+        ctx.lineTo(room.x + room.w - 8, room.y + room.h - 8);
+        ctx.lineTo(room.x + room.w - 8, room.y + room.h - 8 - len);
+        ctx.stroke();
+      }
+
+      ctx.restore();
     }
 
     _drawRooms(rooms) {
@@ -154,7 +334,7 @@
       }
     }
 
-    _drawDecorations(decorations) {
+    _drawDecorations(decorations, elapsedTime = 0) {
       const { ctx } = this;
 
       for (const item of decorations) {
@@ -169,6 +349,16 @@
           ctx.beginPath();
           ctx.ellipse(item.x, item.y, item.rx, item.ry, 0.25, 0, Math.PI * 2);
           ctx.fill();
+
+          // Subtle animated concentric drip ripple
+          const ripplePhase = (elapsedTime * 0.45 + item.x * 0.01) % 1;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+          ctx.globalAlpha = 1 - ripplePhase;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.ellipse(item.x, item.y, item.rx * ripplePhase * 0.75, item.ry * ripplePhase * 0.75, 0.25, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
         } else if (item.type === 'papers') {
           for (let i = 0; i < item.count; i++) {
             ctx.save();
@@ -193,6 +383,13 @@
             ctx.lineTo(sx, item.y + item.h - 4);
           }
           ctx.stroke();
+
+          // Soft rising animated steam mist from vent
+          const steamPhase = (elapsedTime * 0.6 + item.x * 0.02) % 1;
+          ctx.fillStyle = `rgba(180, 232, 224, ${(1 - steamPhase) * 0.14})`;
+          ctx.beginPath();
+          ctx.arc(item.x + item.w * 0.5, item.y + item.h * 0.5 - steamPhase * 18, 6 + steamPhase * 12, 0, Math.PI * 2);
+          ctx.fill();
         } else if (item.type === 'cross') {
           const s = item.size;
           const arm = s * 0.34;
@@ -490,10 +687,22 @@
             ctx.lineWidth = 1.5;
             ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
             ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
-            // Glowing film panels
+            // Glowing film panels with subtle rib/spine lines & animated scanline
             ctx.fillStyle = 'rgba(125, 211, 252, 0.72)';
             ctx.fillRect(prop.x + 8, prop.y + 4, 30, prop.h - 8);
             ctx.fillRect(prop.x + 46, prop.y + 4, 30, prop.h - 8);
+            ctx.strokeStyle = 'rgba(12, 36, 56, 0.75)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            for (let rx = prop.x + 12; rx <= prop.x + 34; rx += 5) {
+              ctx.moveTo(rx, prop.y + 6);
+              ctx.lineTo(rx, prop.y + prop.h - 6);
+            }
+            ctx.stroke();
+
+            const scanX = prop.x + 8 + ((elapsedTime * 36) % (prop.w - 16));
+            ctx.fillStyle = 'rgba(224, 242, 254, 0.85)';
+            ctx.fillRect(scanX, prop.y + 2, 2, prop.h - 4);
             break;
           }
 

@@ -145,6 +145,42 @@ body {
   filter: brightness(0.76) contrast(1.14);
 }
 
+/* Cinematic Level Transition Curtain */
+.fx-level-transition {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at center, rgba(6, 18, 22, 0.94), rgba(2, 4, 6, 0.98));
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.32s ease;
+}
+
+.fx-level-transition.is-visible {
+  opacity: 1;
+}
+
+.transition-card {
+  text-align: center;
+  padding: 1.5rem 2.5rem;
+  border-top: 1px solid rgba(0, 245, 184, 0.45);
+  border-bottom: 1px solid rgba(0, 245, 184, 0.45);
+  background: rgba(4, 10, 12, 0.72);
+  box-shadow: 0 0 40px rgba(0, 245, 184, 0.16);
+}
+
+.transition-title {
+  font-family: var(--font-horror);
+  font-size: clamp(1.4rem, 3vw, 2.2rem);
+  letter-spacing: 0.2em;
+  color: #eefcf7;
+  text-shadow:
+    0 0 14px rgba(0, 245, 184, 0.65),
+    0 0 32px rgba(56, 189, 248, 0.35);
+}
+
 .no-flicker .horror-title,
 .no-flicker .horror-title::before,
 .no-flicker .horror-title::after,
