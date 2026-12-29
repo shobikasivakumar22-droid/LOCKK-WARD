@@ -19,6 +19,7 @@
       this.renderer = new Renderer(canvas);
       this.input = new InputHandler(canvas, {
         onPauseToggle: () => this.togglePause(),
+        shouldCaptureKeys: () => this.state.mode === GAME_STATES.PLAYING,
       });
 
       this.rafId = null;
@@ -101,6 +102,7 @@
     start() {
       this.state.mode = GAME_STATES.PLAYING;
       this.hooks.onStateChange?.(this.state.mode);
+      this.hooks.onStaminaUpdate?.(this.state.player.stamina, this.state.player.exhausted);
       this._syncCurrentRoom(true);
     }
 
@@ -138,6 +140,7 @@
       this.state = this._createInitialState();
       this.hooks.onStateChange?.(this.state.mode);
       this.hooks.onRoomChange?.(this.currentRoomName);
+      this.hooks.onStaminaUpdate?.(this.state.player.stamina, false);
     }
 
     /**
@@ -191,6 +194,8 @@
       if (this.state.mode === GAME_STATES.PLAYING) {
         this.state.player.update(dt, this.input, this.state.aimTarget, this.state.environment);
         this._syncCurrentRoom(false);
+        this.hooks.onStaminaUpdate?.(this.state.player.stamina, this.state.player.exhausted);
+        this.input.endFrame();
       }
 
       // Aim flashlight/parallax toward pointer, or follow player facing / title sweep when pointer is inactive

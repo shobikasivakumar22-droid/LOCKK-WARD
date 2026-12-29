@@ -145,6 +145,40 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.stamina-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.stamina-label {
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  color: var(--text-muted);
+}
+
+.stamina-track {
+  width: 78px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(10, 18, 20, 0.9);
+  border: 1px solid rgba(0, 245, 184, 0.28);
+  overflow: hidden;
+}
+
+.stamina-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #10b981, var(--neon-cyan));
+  box-shadow: 0 0 8px var(--neon-cyan-soft);
+  transition: width 0.08s linear, background 0.2s ease;
+}
+
+.stamina-fill.is-exhausted {
+  background: linear-gradient(90deg, #dc2626, var(--neon-crimson));
+  box-shadow: 0 0 8px var(--neon-crimson-soft);
+}
+
 .btn-icon {
   pointer-events: auto;
   background: rgba(10, 18, 18, 0.85);

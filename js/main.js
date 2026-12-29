@@ -44,6 +44,7 @@
     const hud = document.getElementById('hud');
     const hudStatus = document.getElementById('hud-status');
     const hudFps = document.getElementById('hud-fps');
+    const hudStaminaFill = document.getElementById('hud-stamina-fill');
     const titleScreen = document.getElementById('title-screen');
     const pauseScreen = document.getElementById('pause-screen');
 
@@ -120,6 +121,11 @@
         if (hudStatus && game.state.mode === GAME_STATES.PLAYING) {
           hudStatus.textContent = roomName;
         }
+      },
+      onStaminaUpdate: (stamina, exhausted) => {
+        if (!hudStaminaFill) return;
+        hudStaminaFill.style.width = `${Math.round(stamina)}%`;
+        hudStaminaFill.classList.toggle('is-exhausted', exhausted);
       },
       onFpsUpdate: (fps) => {
         if (hudFps) {

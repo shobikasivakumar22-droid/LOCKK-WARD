@@ -78,6 +78,7 @@
       this._drawPlayerSprite(state.player, state.elapsedTime);
       this._drawDustMotes(state.dustMotes);
       this._drawVignette();
+      this._drawInteractionPrompt(state.player);
     }
 
     _drawRooms(rooms) {
@@ -526,10 +527,20 @@
         lctx.fill();
       }
 
-      // Cast shadows behind walls relative to player position
+      // Cast shadows behind walls and closed/locked doors relative to player position
       lctx.globalCompositeOperation = 'source-over';
       lctx.fillStyle = `rgba(3, 5, 8, ${darknessAlpha})`;
-      this._drawWallShadows(lctx, player, env.walls, 700);
+      const shadowBoxes = [...env.walls];
+      for (const door of env.doors) {
+        if (door.state === 'locked' || door.state === 'closed') {
+          shadowBoxes.push(
+            door.orientation === 'h'
+              ? { x: door.x, y: door.y - 4, w: door.length, h: 8 }
+              : { x: door.x - 4, y: door.y, w: 8, h: door.length }
+          );
+        }
+      }
+      this._drawWallShadows(lctx, player, shadowBoxes, 700);
 
       // Composite lighting mask onto main canvas
       this.ctx.drawImage(this.lightCanvas, 0, 0);
@@ -983,10 +994,11 @@
       const walk = player.walkCycle ?? 0;
       const moving = Boolean(player.isMoving);
 
-      const stride = moving ? Math.sin(walk) * 7.5 : 0;
-      const armSwing = moving ? -Math.sin(walk) * 5.2 : 0;
-      const torsoSway = moving ? Math.sin(walk) * 0.09 : 0;
-      const breathe = moving ? Math.abs(Math.sin(walk)) * 0.04 : Math.sin(elapsedTime * 2.4) * 0.025;
+      const stride = moving ? Math.sin(walk) * (player.isSprinting ? 9 : 7.5) : 0;
+      const armSwing = moving ? -Math.sin(walk) * (player.isSprinting ? 6.4 : 5.2) : 0;
+      const torsoSway = (moving ? Math.sin(walk) * 0.09 : 0) + (player.lateralLean ?? 0);
+      const forwardLean = player.forwardLean ?? 0;
+      const breathe = moving ? Math.abs(Math.sin(walk)) * 0.045 : Math.sin(elapsedTime * 2.4) * 0.025;
 
       ctx.save();
       ctx.translate(player.x, player.y);
@@ -998,6 +1010,7 @@
       ctx.fill();
 
       ctx.rotate(angle);
+      ctx.translate(forwardLean, 0);
       ctx.scale(1 + breathe, 1 - breathe * 0.5);
 
       // Animated boots / feet
@@ -1134,6 +1147,40 @@
 
       ctx.fillStyle = vignette;
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    }
+
+    /**
+     * Renders nearby door prompts and boundary alerts cleanly on the bottom HUD strip.
+     * @param {object} player
+     */
+    _drawInteractionPrompt(player) {
+      const text = player.alertTimer > 0 ? player.alertText : player.interactionPrompt;
+      if (!text) return;
+
+      const { ctx } = this;
+      const isAlert = player.alertTimer > 0 || text.startsWith('LOCKED');
+      const cx = CONFIG.CANVAS_WIDTH * 0.5;
+      const y = CONFIG.CANVAS_HEIGHT - 28;
+
+      ctx.save();
+      ctx.font = 'bold 12px "Courier New", monospace';
+      const textWidth = ctx.measureText(text).width;
+      const boxW = textWidth + 28;
+      const boxH = 26;
+
+      ctx.fillStyle = 'rgba(5, 10, 12, 0.86)';
+      ctx.strokeStyle = isAlert ? 'rgba(255, 42, 85, 0.78)' : 'rgba(0, 245, 184, 0.65)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(cx - boxW * 0.5, y - boxH * 0.5, boxW, boxH, 4);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = isAlert ? '#ff8aa1' : '#b7ebd4';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, cx, y);
+      ctx.restore();
     }
   }
 

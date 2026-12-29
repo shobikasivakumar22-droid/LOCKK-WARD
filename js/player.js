@@ -15,7 +15,21 @@
   ]);
 
   /**
-   * 2D player controller handling directional movement, walk animation state, and hospital collisions.
+   * Rotates an angle toward a target angle along the shortest arc.
+   * @param {number} current
+   * @param {number} target
+   * @param {number} factor
+   * @returns {number}
+   */
+  function lerpAngle(current, target, factor) {
+    let diff = ((target - current + Math.PI) % (Math.PI * 2)) - Math.PI;
+    if (diff < -Math.PI) diff += Math.PI * 2;
+    return current + diff * factor;
+  }
+
+  /**
+   * 2D player controller handling smooth WASD/Arrow movement, boundaries,
+   * directional animations, stamina, and responsive door controls.
    */
   class Player {
     /**
@@ -29,89 +43,210 @@
       this.vx = 0;
       this.vy = 0;
       this.walkSpeed = 195;
-      this.sprintSpeed = 275;
+      this.sprintSpeed = 280;
+
+      this.maxStamina = 100;
+      this.stamina = 100;
+      this.exhausted = false;
+      this.staminaRegenDelay = 0;
+
       this.facingAngle = 0;
       this.moveAngle = 0;
       this.isMoving = false;
       this.isSprinting = false;
+      this.hitBoundary = false;
+
+      // Directional animation parameters
       this.walkCycle = 0;
+      this.strideSign = 1;
+      this.lateralLean = 0;
+      this.forwardLean = 0;
       this.stepTimer = 0;
       this.footsteps = [];
+
+      // Interaction & prompt feedback
+      this.nearbyDoor = null;
+      this.interactionPrompt = '';
+      this.alertTimer = 0;
+      this.alertText = '';
     }
 
     /**
-     * Advances movement, animation cycle, footsteps, and collision resolution.
+     * Advances movement, boundary collisions, directional animation, and controls.
      * @param {number} dt
      * @param {object} input
      * @param {{ x: number, y: number }} aimTarget
      * @param {object} environment
      */
     update(dt, input, aimTarget, environment) {
-      let moveX = 0;
-      let moveY = 0;
+      const move = input.getMovementVector();
+      this.isMoving = move.active;
 
-      if (input.isDown('KeyW') || input.isDown('ArrowUp')) moveY -= 1;
-      if (input.isDown('KeyS') || input.isDown('ArrowDown')) moveY += 1;
-      if (input.isDown('KeyA') || input.isDown('ArrowLeft')) moveX -= 1;
-      if (input.isDown('KeyD') || input.isDown('ArrowRight')) moveX += 1;
-
-      const inputLen = Math.hypot(moveX, moveY);
-      this.isMoving = inputLen > 0;
-      this.isSprinting = this.isMoving && (input.isDown('ShiftLeft') || input.isDown('ShiftRight'));
+      // Sprint stamina management with exhaustion hysteresis
+      const wantsSprint = this.isMoving && input.isSprinting();
+      if (wantsSprint && !this.exhausted && this.stamina > 0) {
+        this.isSprinting = true;
+        this.stamina = Math.max(0, this.stamina - 34 * dt);
+        this.staminaRegenDelay = 0.65;
+        if (this.stamina === 0) {
+          this.exhausted = true;
+          this.isSprinting = false;
+        }
+      } else {
+        this.isSprinting = false;
+        if (this.staminaRegenDelay > 0) {
+          this.staminaRegenDelay = Math.max(0, this.staminaRegenDelay - dt);
+        } else {
+          this.stamina = Math.min(this.maxStamina, this.stamina + 24 * dt);
+          if (this.exhausted && this.stamina >= 22) {
+            this.exhausted = false;
+          }
+        }
+      }
 
       const targetSpeed = this.isSprinting ? this.sprintSpeed : this.walkSpeed;
-      const targetVx = inputLen > 0 ? (moveX / inputLen) * targetSpeed : 0;
-      const targetVy = inputLen > 0 ? (moveY / inputLen) * targetSpeed : 0;
+      const targetVx = move.active ? move.x * targetSpeed : 0;
+      const targetVy = move.active ? move.y * targetSpeed : 0;
 
-      // Smooth acceleration and crisp stopping
-      const blend = 1 - Math.exp(-18 * dt);
+      // Responsive acceleration & crisp braking
+      const accelRate = move.active ? 18 : 22;
+      const blend = 1 - Math.exp(-accelRate * dt);
       this.vx += (targetVx - this.vx) * blend;
       this.vy += (targetVy - this.vy) * blend;
 
-      const speed = Math.hypot(this.vx, this.vy);
-      if (speed < 4 && !this.isMoving) {
+      if (!move.active && Math.hypot(this.vx, this.vy) < 4) {
         this.vx = 0;
         this.vy = 0;
       }
 
       const colliders = this._collectColliders(environment);
+      this.hitBoundary = false;
 
-      // Axis-separated movement for smooth wall sliding
+      // Axis-separated movement against hospital boundaries and colliders
       this.x += this.vx * dt;
-      this._resolveCollisions(colliders, environment.outerBounds);
+      if (this._resolveCollisions(colliders, environment.outerBounds)) {
+        this.vx = 0;
+        this.hitBoundary = true;
+      }
 
       this.y += this.vy * dt;
-      this._resolveCollisions(colliders, environment.outerBounds);
-
-      if (this.isMoving) {
-        this.moveAngle = Math.atan2(moveY, moveX);
+      if (this._resolveCollisions(colliders, environment.outerBounds)) {
+        this.vy = 0;
+        this.hitBoundary = true;
       }
 
-      // Face toward mouse pointer when active, otherwise face movement direction
-      if (input.pointer.active) {
-        this.facingAngle = Math.atan2(aimTarget.y - this.y, aimTarget.x - this.x);
-      } else if (this.isMoving) {
-        this.facingAngle = this.moveAngle;
+      if (move.active) {
+        this.moveAngle = Math.atan2(move.y, move.x);
       }
 
-      // Advance walk animation proportional to ground speed
+      // Smoothly rotate facing toward pointer or keyboard movement direction
+      const targetAngle = input.pointer.active
+        ? Math.atan2(aimTarget.y - this.y, aimTarget.x - this.x)
+        : move.active
+          ? this.moveAngle
+          : this.facingAngle;
+
+      const turnFactor = 1 - Math.exp(-20 * dt);
+      this.facingAngle = lerpAngle(this.facingAngle, targetAngle, turnFactor);
+
+      // Compute directional walk cycle, forward/backward stride sign, and lateral lean
       const actualSpeed = Math.hypot(this.vx, this.vy);
-      if (actualSpeed > 10) {
+      if (actualSpeed > 12) {
+        const moveHeading = Math.atan2(this.vy, this.vx);
+        const relAngle = moveHeading - this.facingAngle;
+        const forwardComponent = Math.cos(relAngle);
+        const strafeComponent = Math.sin(relAngle);
+
+        this.strideSign = forwardComponent >= -0.2 ? 1 : -1;
+        this.lateralLean += (strafeComponent * 0.14 - this.lateralLean) * (1 - Math.exp(-14 * dt));
+        this.forwardLean += ((this.isSprinting ? 2.2 : 1.0) - this.forwardLean) * (1 - Math.exp(-12 * dt));
+
         const rate = this.isSprinting ? 14.5 : 10.5;
-        this.walkCycle += (actualSpeed / this.walkSpeed) * rate * dt;
+        this.walkCycle += (actualSpeed / this.walkSpeed) * rate * dt * this.strideSign;
 
         this.stepTimer += dt * (this.isSprinting ? 1.45 : 1);
-        if (this.stepTimer >= 0.28) {
+        if (this.stepTimer >= 0.27) {
           this.stepTimer = 0;
           this._spawnFootstep();
         }
       } else {
-        // Settle stride smoothly toward neutral stance when standing still
-        this.walkCycle *= Math.max(0, 1 - 10 * dt);
+        this.walkCycle *= Math.max(0, 1 - 12 * dt);
+        this.lateralLean *= Math.max(0, 1 - 14 * dt);
+        this.forwardLean *= Math.max(0, 1 - 12 * dt);
         this.stepTimer = 0.14;
       }
 
       this._updateFootsteps(dt);
+      this._updateNearbyDoor(environment);
+
+      if (this.alertTimer > 0) {
+        this.alertTimer = Math.max(0, this.alertTimer - dt);
+      }
+
+      if (input.consumePress('KeyE') || input.consumePress('Space')) {
+        this._interactWithDoor();
+      }
+    }
+
+    _updateNearbyDoor(environment) {
+      let closest = null;
+      let closestDist = 54;
+
+      for (const door of environment.doors) {
+        const cx = door.orientation === 'h' ? door.x + door.length * 0.5 : door.x;
+        const cy = door.orientation === 'h' ? door.y : door.y + door.length * 0.5;
+        const dist = Math.hypot(this.x - cx, this.y - cy);
+        if (dist < closestDist) {
+          closestDist = dist;
+          closest = door;
+        }
+      }
+
+      this.nearbyDoor = closest;
+      if (!closest) {
+        this.interactionPrompt = '';
+      } else if (closest.state === 'locked') {
+        this.interactionPrompt = 'LOCKED DOOR — CLEARANCE REQUIRED';
+      } else if (closest.state === 'closed') {
+        this.interactionPrompt = '[E / SPACE] OPEN DOOR';
+      } else {
+        this.interactionPrompt = '[E / SPACE] CLOSE DOOR';
+      }
+    }
+
+    _interactWithDoor() {
+      const door = this.nearbyDoor;
+      if (!door) return;
+
+      if (door.state === 'locked') {
+        this.alertText = 'ACCESS DENIED — DOOR LOCKED';
+        this.alertTimer = 1.4;
+        return;
+      }
+
+      if (door.openAngle === undefined) {
+        door.openAngle = door.angle || (door.orientation === 'h' ? -1.05 : 1.05);
+      }
+
+      if (door.state === 'closed') {
+        door.state = 'open';
+        door.angle = door.openAngle;
+      } else {
+        // Avoid closing a door directly on top of the player
+        const box =
+          door.orientation === 'h'
+            ? { x: door.x, y: door.y - 6, w: door.length, h: 12 }
+            : { x: door.x - 6, y: door.y, w: 12, h: door.length };
+        const closestX = Math.max(box.x, Math.min(this.x, box.x + box.w));
+        const closestY = Math.max(box.y, Math.min(this.y, box.y + box.h));
+        if (Math.hypot(this.x - closestX, this.y - closestY) < this.radius + 4) {
+          this.alertText = 'STEP CLEAR OF DOORWAY';
+          this.alertTimer = 1.0;
+          return;
+        }
+        door.state = 'closed';
+        door.angle = 0;
+      }
     }
 
     _spawnFootstep() {
@@ -144,7 +279,7 @@
       const boxes = [...environment.walls];
 
       for (const door of environment.doors) {
-        if (door.state !== 'locked') continue;
+        if (door.state !== 'locked' && door.state !== 'closed') continue;
         if (door.orientation === 'h') {
           boxes.push({ x: door.x, y: door.y - 5, w: door.length, h: 10 });
         } else {
@@ -161,19 +296,34 @@
       return boxes;
     }
 
+    /**
+     * Resolves outer boundary clamping and solid AABB collisions.
+     * @returns {boolean} True if any boundary or obstacle stopped movement.
+     */
     _resolveCollisions(boxes, bounds) {
-      // Clamp to outer hospital bounds
+      let collided = false;
+
       const minX = bounds.x + this.radius;
       const maxX = bounds.x + bounds.width - this.radius;
       const minY = bounds.y + this.radius;
       const maxY = bounds.y + bounds.height - this.radius;
 
-      if (this.x < minX) this.x = minX;
-      if (this.x > maxX) this.x = maxX;
-      if (this.y < minY) this.y = minY;
-      if (this.y > maxY) this.y = maxY;
+      if (this.x < minX) {
+        this.x = minX;
+        collided = true;
+      } else if (this.x > maxX) {
+        this.x = maxX;
+        collided = true;
+      }
 
-      // Circle vs AABB push-out
+      if (this.y < minY) {
+        this.y = minY;
+        collided = true;
+      } else if (this.y > maxY) {
+        this.y = maxY;
+        collided = true;
+      }
+
       for (const box of boxes) {
         const closestX = Math.max(box.x, Math.min(this.x, box.x + box.w));
         const closestY = Math.max(box.y, Math.min(this.y, box.y + box.h));
@@ -182,13 +332,13 @@
         const distSq = dx * dx + dy * dy;
 
         if (distSq < this.radius * this.radius) {
+          collided = true;
           const dist = Math.sqrt(distSq);
           if (dist > 0.0001) {
             const overlap = this.radius - dist;
             this.x += (dx / dist) * overlap;
             this.y += (dy / dist) * overlap;
           } else {
-            // Fallback push along shallowest axis if center is inside box
             const leftPen = this.x - box.x;
             const rightPen = box.x + box.w - this.x;
             const topPen = this.y - box.y;
@@ -201,6 +351,8 @@
           }
         }
       }
+
+      return collided;
     }
   }
 
