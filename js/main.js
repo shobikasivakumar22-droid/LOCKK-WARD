@@ -109,6 +109,9 @@
 
     const levelPills = document.querySelectorAll('[data-level]');
     const playButton = document.getElementById('btn-play');
+    const muteButton = document.getElementById('btn-mute');
+    const iconAudioOn = document.getElementById('icon-audio-on');
+    const iconAudioOff = document.getElementById('icon-audio-off');
     const pauseButton = document.getElementById('btn-pause');
     const resumeButton = document.getElementById('btn-resume');
     const restartButton = document.getElementById('btn-restart');
@@ -142,6 +145,7 @@
     const flashlightValue = document.getElementById('setting-flashlight-value');
     const volumeSlider = document.getElementById('setting-volume');
     const volumeValue = document.getElementById('setting-volume-value');
+    const muteToggle = document.getElementById('setting-mute');
     const resetSettingsButton = document.getElementById('btn-reset-settings');
 
     if (!(canvas instanceof HTMLCanvasElement)) {
@@ -491,6 +495,20 @@
       if (volumeValue) {
         volumeValue.textContent = `${Math.round(settings.masterVolume * 100)}%`;
       }
+      if (muteToggle instanceof HTMLInputElement) {
+        muteToggle.checked = Boolean(settings.muted);
+      }
+      muteButton?.classList.toggle('is-muted', Boolean(settings.muted));
+      muteButton?.setAttribute('aria-pressed', String(Boolean(settings.muted)));
+      iconAudioOn?.classList.toggle('hidden', Boolean(settings.muted));
+      iconAudioOff?.classList.toggle('hidden', !settings.muted);
+    };
+
+    const toggleMute = () => {
+      applySettings({ ...settings, muted: !settings.muted });
+      if (!settings.muted) {
+        game.playUiSound('ui_click');
+      }
     };
 
     const LEVEL_TITLES = {
@@ -548,28 +566,51 @@
 
     levelPills.forEach((pill) => {
       pill.addEventListener('click', () => {
+        game.playUiSound();
         const level = Number(pill.getAttribute('data-level'));
         game.setSelectedLevel(level);
         levelPills.forEach((btn) => btn.classList.toggle('is-selected', btn === pill));
       });
     });
 
-    playButton?.addEventListener('click', enterWard);
-    pauseButton?.addEventListener('click', () => game.togglePause());
-    resumeButton?.addEventListener('click', () => game.togglePause());
-    restartButton?.addEventListener('click', () => game.reset());
+    playButton?.addEventListener('click', () => {
+      game.playUiSound();
+      enterWard();
+    });
+    muteButton?.addEventListener('click', toggleMute);
+    pauseButton?.addEventListener('click', () => {
+      game.playUiSound();
+      game.togglePause();
+    });
+    resumeButton?.addEventListener('click', () => {
+      game.playUiSound();
+      game.togglePause();
+    });
+    restartButton?.addEventListener('click', () => {
+      game.playUiSound();
+      game.reset();
+    });
     nextLevelButton?.addEventListener('click', () => {
+      game.playUiSound();
       const nextLvl = completedLevel + 1;
       playSectorTransition(nextLvl, () => game.replayLevel(nextLvl));
     });
     replayButton?.addEventListener('click', () => {
+      game.playUiSound();
       playSectorTransition(game.state.level, () => game.replayLevel());
     });
-    completeMenuButton?.addEventListener('click', () => game.reset());
+    completeMenuButton?.addEventListener('click', () => {
+      game.playUiSound();
+      game.reset();
+    });
     retryButton?.addEventListener('click', () => {
+      game.playUiSound();
       playSectorTransition(game.state.level, () => game.replayLevel());
     });
-    gameOverMenuButton?.addEventListener('click', () => game.reset());
+    gameOverMenuButton?.addEventListener('click', () => {
+      game.playUiSound();
+      game.reset();
+    });
 
     // Keypad puzzle modal events
     closePuzzleButton?.addEventListener('click', closePuzzleModal);
@@ -579,6 +620,7 @@
 
     keypadDigitButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
+        game.playUiSound();
         const digit = btn.getAttribute('data-digit');
         if (!digit || keypadCode.length >= 3) return;
         keypadCode += digit;
@@ -587,6 +629,7 @@
     });
 
     keypadClearButton?.addEventListener('click', () => {
+      game.playUiSound();
       keypadCode = '';
       renderKeypadDisplay();
     });
@@ -595,6 +638,7 @@
 
     panelButtons.forEach((button) => {
       button.addEventListener('click', () => {
+        game.playUiSound();
         const panelId = button.getAttribute('data-panel');
         if (panelId) openPanel(panelId);
       });
@@ -627,17 +671,35 @@
 
     volumeSlider?.addEventListener('input', () => {
       if (volumeSlider instanceof HTMLInputElement) {
-        applySettings({ ...settings, masterVolume: Number(volumeSlider.value) / 100 });
+        applySettings({
+          ...settings,
+          masterVolume: Number(volumeSlider.value) / 100,
+          muted: Number(volumeSlider.value) === 0,
+        });
+      }
+    });
+
+    muteToggle?.addEventListener('change', () => {
+      if (muteToggle instanceof HTMLInputElement) {
+        applySettings({ ...settings, muted: muteToggle.checked });
+        if (!muteToggle.checked) {
+          game.playUiSound();
+        }
       }
     });
 
     resetSettingsButton?.addEventListener('click', () => {
       applySettings({ ...CONFIG.DEFAULT_SETTINGS });
+      game.playUiSound();
     });
 
     window.addEventListener(
       'keydown',
       (event) => {
+        if (event.code === 'KeyM' && !event.repeat && !isPuzzleOpen) {
+          toggleMute();
+          return;
+        }
         if (isPuzzleOpen) {
           if (event.code === 'Escape') {
             event.stopPropagation();

@@ -1,6 +1,6 @@
 (() => {
   const LockedWard = (window.LockedWard = window.LockedWard || {});
-  const { CONFIG, GAME_STATES, CollisionSystem, InputHandler, Renderer, Player, createHospitalEnvironment } = LockedWard;
+  const { CONFIG, GAME_STATES, SoundEngine, CollisionSystem, InputHandler, Renderer, Player, createHospitalEnvironment } = LockedWard;
   const { SCORE_VALUES, LEVEL_RULES } = CONFIG;
 
   /**
@@ -10,6 +10,7 @@
     constructor(canvas, hooks = {}) {
       this.canvas = canvas;
       this.hooks = hooks;
+      this.audio = new SoundEngine();
       this.renderer = new Renderer(canvas);
       this.collision = new CollisionSystem();
       this.input = new InputHandler(canvas, {
@@ -67,6 +68,7 @@
           y: environment.spawn.y,
           radius: 13,
           batteryDrainScale: rules.batteryDrain,
+          onSound: (name, meta) => this.audio.play(name, meta),
         }),
         aimTarget: {
           x: environment.spawn.x + 220,
@@ -149,6 +151,8 @@
         this.campaignScore = 0;
       }
       this.state.mode = GAME_STATES.PLAYING;
+      this.audio.unlock();
+      this.audio.setAmbientActive(true);
       this.hooks.onStateChange?.(this.state.mode);
       this.hooks.onLevelChange?.(this.state.level, this.state.environment.levelName);
       this.hooks.onStaminaUpdate?.(this.state.player.stamina, this.state.player.exhausted);
@@ -173,10 +177,13 @@
     togglePause() {
       if (this.state.mode === GAME_STATES.PLAYING) {
         this.state.mode = GAME_STATES.PAUSED;
+        this.audio.setAmbientActive(false);
         this.input.reset();
         this.hooks.onStateChange?.(this.state.mode);
       } else if (this.state.mode === GAME_STATES.PAUSED) {
         this.state.mode = GAME_STATES.PLAYING;
+        this.audio.unlock();
+        this.audio.setAmbientActive(true);
         this.lastTimestamp = performance.now();
         this.hooks.onStateChange?.(this.state.mode);
       }
@@ -186,10 +193,17 @@
       this.settings = { ...this.settings, ...nextSettings };
       this.state.flickerEnabled = this.settings.flicker;
       this.state.flashlightIntensity = this.settings.flashlightIntensity;
+      this.audio.setVolume(this.settings.masterVolume);
+      this.audio.setMuted(this.settings.muted);
+    }
+
+    playUiSound(name = 'ui_click') {
+      this.audio.play(name);
     }
 
     reset() {
       this.input.reset();
+      this.audio.setAmbientActive(false);
       this.campaignScore = 0;
       this.state = this._createInitialState(this.selectedLevel);
       this.hooks.onStateChange?.(this.state.mode);
@@ -302,11 +316,15 @@
 
         if (this.state.player.isDead || overloadExpired || levelTimeExpired) {
           this.state.mode = GAME_STATES.GAME_OVER;
+          this.audio.setAmbientActive(false);
+          this.audio.play('game_over');
           this.input.reset();
           this.hooks.onGameOver?.(overloadExpired || levelTimeExpired ? 'timeout' : 'damage');
           this.hooks.onStateChange?.(this.state.mode);
         } else if (this.state.player.levelCompleted) {
           this.state.mode = GAME_STATES.LEVEL_COMPLETE;
+          this.audio.setAmbientActive(false);
+          this.audio.play('level_complete');
           this.input.reset();
           const summary = this._computeLevelSummary();
           this.campaignScore += summary.totalScore;
@@ -430,6 +448,7 @@
       }
 
       if (player.hiddenCollected.size < environment.hiddenObjects.length) {
+        this.audio.play('switch_error');
         return {
           ok: false,
           reason: `MISSING HIDDEN ITEMS (${player.hiddenCollected.size}/${environment.hiddenObjects.length})`,
@@ -437,10 +456,12 @@
       }
 
       if (code !== environment.puzzleCode) {
+        this.audio.play('switch_error');
         return { ok: false, reason: 'INVALID OVERRIDE CODE — CHECK CLUES' };
       }
 
       environment.puzzleSolved = true;
+      this.audio.play('door_unlock');
       player.addScore(SCORE_VALUES.PUZZLE_SOLVE);
       const consoleItem = environment.interactables.find((i) => i.type === 'puzzle-console');
       if (consoleItem) consoleItem.inspected = true;

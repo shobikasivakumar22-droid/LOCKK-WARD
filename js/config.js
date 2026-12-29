@@ -18,6 +18,7 @@
       flicker: true,
       flashlightIntensity: 1,
       masterVolume: 0.8,
+      muted: false,
     }),
     SCORE_VALUES: Object.freeze({
       KEY_PICKUP: 250,

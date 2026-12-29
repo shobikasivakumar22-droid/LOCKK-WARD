@@ -53,6 +53,7 @@
 
       this.score = 0;
       this.batteryDrainScale = options.batteryDrainScale ?? 1;
+      this.onSound = options.onSound || null;
 
       this.facingAngle = 0;
       this.moveAngle = 0;
@@ -109,6 +110,7 @@
 
       if (input.consumePress('KeyF')) {
         this.flashlightOn = !this.flashlightOn;
+        this._emitSound('flashlight');
         this._showToast(this.flashlightOn ? 'FLASHLIGHT ON' : 'FLASHLIGHT OFF (CONSERVING BATTERY)', 1.8);
       }
 
@@ -241,6 +243,7 @@
           key.collected = true;
           this.keysCollected.add(key.id);
           this.addScore(SCORE_VALUES.KEY_PICKUP);
+          this._emitSound('key_pickup');
           this._spawnRipple(key.x, key.y, key.color);
           this._showToast(`ACQUIRED: ${key.name} (+${SCORE_VALUES.KEY_PICKUP})`);
           this._checkAuxPowerUnlock(environment);
@@ -257,6 +260,7 @@
           this.batteriesCollected += 1;
           this.battery = Math.min(this.maxBattery, this.battery + bat.charge);
           this.addScore(SCORE_VALUES.BATTERY_PICKUP);
+          this._emitSound('battery_pickup');
           this._spawnRipple(bat.x, bat.y, '#84cc16');
           this._showToast(`BATTERY COLLECTED (+${bat.charge}% BAT, +${SCORE_VALUES.BATTERY_PICKUP})`, 2.6);
         }
@@ -271,6 +275,7 @@
           obj.collected = true;
           this.hiddenCollected.add(obj.id);
           this.addScore(SCORE_VALUES.HIDDEN_PICKUP);
+          this._emitSound('hidden_pickup');
           this._spawnRipple(obj.x, obj.y, obj.color);
           this._showToast(`HIDDEN SAMPLE: ${obj.name} (${this.hiddenCollected.size}/${environment.hiddenObjects.length}) +${SCORE_VALUES.HIDDEN_PICKUP}`);
         }
@@ -434,6 +439,7 @@
             this.battery = this.maxBattery;
             environment.darknessAlpha = Math.max(0.66, (environment.darknessAlpha ?? 0.88) - 0.18);
             this.addScore(SCORE_VALUES.GENERATOR_IGNITE);
+            this._emitSound('generator');
             this._spawnRipple(item.x, item.y, '#22d3ee');
           }
           this._showToast(item.message, 4.0);
@@ -444,8 +450,10 @@
           this.health = Math.min(this.maxHealth, this.health + 45);
           this.stamina = this.maxStamina;
           this.exhausted = false;
+          this._emitSound('medkit');
           this._spawnRipple(item.x, item.y, '#84cc16');
         } else {
+          this._emitSound('inspect');
           this._spawnRipple(item.x, item.y, item.color || '#00f5b8');
         }
         if (firstInspect) {
@@ -470,6 +478,7 @@
         sw.active = true;
         this.switchesActivated += 1;
         this.addScore(SCORE_VALUES.SWITCH_ACTIVATE);
+        this._emitSound('switch_on');
         this._spawnRipple(sw.x, sw.y, '#00f5b8');
         if (this.switchesActivated === environment.switches.length) {
           const nextMsg =
@@ -489,6 +498,7 @@
         sw.active = true;
         this.switchesActivated += 1;
         this.addScore(SCORE_VALUES.SWITCH_ACTIVATE);
+        this._emitSound('switch_on');
         this._spawnRipple(sw.x, sw.y, '#00f5b8');
 
         if (this.switchesActivated === environment.switches.length) {
@@ -501,6 +511,7 @@
             theaterDoor.angle = theaterDoor.openAngle;
             this.doorsUnlocked += 1;
             this.addScore(SCORE_VALUES.DOOR_UNLOCK);
+            this._emitSound('door_unlock');
           }
           this._showToast('ALL BIO-RELAYS ONLINE — SURGICAL THEATER UNLOCKED!', 4.2);
         } else {
@@ -511,6 +522,7 @@
           s.active = false;
         }
         this.switchesActivated = 0;
+        this._emitSound('switch_error');
         this.alertText = 'RELAY SEQUENCE ERROR — RESET (1.PHARMACY -> 2.RADIOLOGY -> 3.ICU)';
         this.alertTimer = 2.4;
       }
@@ -527,11 +539,13 @@
           door.angle = door.openAngle;
           this.doorsUnlocked += 1;
           this.addScore(SCORE_VALUES.DOOR_UNLOCK);
+          this._emitSound('door_unlock');
           this._spawnRipple(door.x, door.y, '#fbbf24');
           this._showToast(`DOOR UNLOCKED WITH ${door.requiredKeyName} (+${SCORE_VALUES.DOOR_UNLOCK})`, 3.0);
           return;
         }
 
+        this._emitSound('door_locked');
         this.alertText = door.lockMessage || 'ACCESS DENIED — DOOR LOCKED';
         this.alertTimer = 1.6;
         return;
@@ -544,18 +558,21 @@
       if (door.state === 'closed') {
         door.state = 'open';
         door.angle = door.openAngle;
+        this._emitSound('door_open');
       } else {
         const box =
           door.orientation === 'h'
             ? { x: door.x, y: door.y - 6, w: door.length, h: 12 }
             : { x: door.x - 6, y: door.y, w: 12, h: door.length };
         if (collisionSystem.overlapsBox(this, box, 4)) {
+          this._emitSound('door_locked');
           this.alertText = 'STEP CLEAR OF DOORWAY';
           this.alertTimer = 1.0;
           return;
         }
         door.state = 'closed';
         door.angle = 0;
+        this._emitSound('door_close');
       }
     }
 
@@ -616,6 +633,7 @@
       }
 
       this._spawnRipple(item.x, item.y, '#00f5b8');
+      this._emitSound('generator');
       this._showToast(item.message, 4.5);
     }
 
@@ -625,6 +643,7 @@
       this.score = Math.max(0, this.score - SCORE_VALUES.DAMAGE_PENALTY);
       this.invulnTimer = 1.15;
       this.damageFlashTimer = 0.44;
+      this._emitSound('damage');
       this.alertText = `${label} (-${amount} HP)`;
       this.alertTimer = 1.3;
       if (this.health === 0) {
@@ -729,9 +748,15 @@
         alpha: 0.34,
       });
 
+      this._emitSound('footstep', { sprinting: this.isSprinting });
+
       if (this.footsteps.length > 18) {
         this.footsteps.shift();
       }
+    }
+
+    _emitSound(name, meta) {
+      this.onSound?.(name, meta);
     }
 
     _updateFootsteps(dt) {

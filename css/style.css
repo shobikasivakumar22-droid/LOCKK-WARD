@@ -834,6 +834,20 @@ body {
   background: rgba(16, 30, 28, 0.95);
 }
 
+.btn-icon--audio {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.45rem;
+  color: var(--neon-cyan);
+}
+
+.btn-icon--audio.is-muted {
+  color: #ff6b8b;
+  border-color: rgba(255, 42, 85, 0.45);
+  background: rgba(42, 10, 18, 0.85);
+}
+
 /* Horror Main Menu / Homepage */
 .title-screen {
   position: absolute;
