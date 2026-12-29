@@ -184,6 +184,22 @@
 
       <!-- Main Menu / Horror Homepage -->
       <section id="title-screen" class="title-screen" aria-label="Locked Ward Main Menu">
+        <div id="title-hero-backdrop" class="title-hero-backdrop" aria-hidden="true">
+          <img id="title-hero-img" class="title-hero-img" src="assets/hero-ward-bg.jpg" alt="" />
+        </div>
+        <div id="title-spotlight" class="title-spotlight" aria-hidden="true"></div>
+        <div class="title-sparks" aria-hidden="true">
+          <span class="spark-dot spark-dot--amber" style="--sx: 78%; --delay: 0s; --dur: 5.4s;"></span>
+          <span class="spark-dot spark-dot--amber" style="--sx: 82%; --delay: 1.4s; --dur: 4.8s;"></span>
+          <span class="spark-dot spark-dot--cyan" style="--sx: 16%; --delay: 0.7s; --dur: 7.2s;"></span>
+          <span class="spark-dot spark-dot--cyan" style="--sx: 44%; --delay: 2.3s; --dur: 6.4s;"></span>
+          <span class="spark-dot spark-dot--crimson" style="--sx: 52%; --delay: 0.9s; --dur: 6.8s;"></span>
+          <span class="spark-dot spark-dot--ice" style="--sx: 64%; --delay: 3.1s; --dur: 5.9s;"></span>
+          <span class="spark-dot spark-dot--amber" style="--sx: 86%; --delay: 2.7s; --dur: 4.5s;"></span>
+          <span class="spark-dot spark-dot--crimson" style="--sx: 28%; --delay: 3.8s; --dur: 7.6s;"></span>
+          <span class="spark-dot spark-dot--cyan" style="--sx: 90%; --delay: 1.9s; --dur: 6.1s;"></span>
+          <span class="spark-dot spark-dot--ice" style="--sx: 37%; --delay: 4.4s; --dur: 6.6s;"></span>
+        </div>
         <div class="fog-layer fog-layer-1" aria-hidden="true"></div>
         <div class="fog-layer fog-layer-2" aria-hidden="true"></div>
 
@@ -197,13 +213,40 @@
 
         <div class="menu-layout">
           <div class="title-brand">
-            <p class="eyebrow">ST. JUDE PSYCHIATRIC ANNEX // FLOOR 04</p>
+            <div class="title-brand-header">
+              <div class="ward-crest" aria-hidden="true">
+                <img class="ward-crest-img" src="assets/ward-emblem.jpg" alt="" />
+              </div>
+              <div class="title-brand-meta">
+                <p class="eyebrow">ST. JUDE PSYCHIATRIC ANNEX // FLOOR 04</p>
+                <div class="title-ecg-strip" aria-hidden="true">
+                  <svg class="title-ecg-svg" viewBox="0 0 180 24">
+                    <polyline class="title-ecg-line" points="0,12 26,12 34,12 40,5 46,19 52,3 58,21 64,12 108,12 114,7 120,17 126,2 132,20 138,12 180,12" />
+                  </svg>
+                  <span class="title-ecg-label">QUARANTINE LIVE</span>
+                </div>
+              </div>
+            </div>
             <h1 class="horror-title" data-text="LOCKED WARD">
               <span>LOCKED WARD</span>
             </h1>
             <p class="subtitle">
               The emergency shutters dropped hours ago. Keep your beam steady—something is still breathing behind Door 4B.
             </p>
+            <div id="sector-preview-card" class="sector-preview-card" data-theme="1">
+              <div class="sector-preview-head">
+                <span id="sector-preview-badge" class="sector-preview-badge">SECTOR 01 · ABANDONED ENTRANCE</span>
+                <span id="sector-preview-threat" class="sector-preview-threat">THREAT: LOW</span>
+              </div>
+              <p id="sector-preview-desc" class="sector-preview-desc">
+                Explore the sealed Reception wing, recover the Lab Keycard, and unlock the Extraction Airlock.
+              </p>
+              <div id="sector-preview-tags" class="sector-preview-tags">
+                <span class="sector-preview-tag">KEYCARDS</span>
+                <span class="sector-preview-tag">FLASHLIGHT</span>
+                <span class="sector-preview-tag">TUTORIAL</span>
+              </div>
+            </div>
           </div>
 
           <nav class="main-menu" aria-label="Main Menu">
@@ -272,31 +315,38 @@
 
           <!-- Instruction Panel -->
           <div id="panel-instruction" class="panel-body hidden">
+            <figure class="dossier-banner">
+              <img class="dossier-banner-img" src="assets/survival-gear.jpg" alt="Survival gear: glowing cyan keycard, crimson medkit, lime battery cell, brass key, flashlight beam, and EKG clipboard" />
+              <figcaption class="dossier-banner-caption">
+                <span>FIELD GEAR MANIFEST</span>
+                <span>KEYCARD · MEDKIT · BATTERY · MASTER KEY · BEAM</span>
+              </figcaption>
+            </figure>
             <p class="panel-lead">
               You are trapped inside Sector 04 after an emergency lockdown. Conserve awareness, watch the flickering corridors, and locate a way through the sealed ward doors.
             </p>
             <div class="instruction-grid">
-              <div class="instruction-item">
+              <div class="instruction-item instruction-item--cyan">
                 <span class="instruction-key">W A S D / ARROWS</span>
                 <span class="instruction-desc">Navigate through the ward rooms and hallways.</span>
               </div>
-              <div class="instruction-item">
+              <div class="instruction-item instruction-item--blue">
                 <span class="instruction-key">MOUSE POINTER</span>
                 <span class="instruction-desc">Sweep your flashlight beam across dark corners.</span>
               </div>
-              <div class="instruction-item">
+              <div class="instruction-item instruction-item--amber">
                 <span class="instruction-key">E / SPACE</span>
                 <span class="instruction-desc">Inspect clues, flip switches, ignite generators, and unlock doors.</span>
               </div>
-              <div class="instruction-item">
+              <div class="instruction-item instruction-item--violet">
                 <span class="instruction-key">F · SHIFT · M · ESC</span>
                 <span class="instruction-desc">F toggles flashlight · Shift sprints · M mutes audio · Esc pauses.</span>
               </div>
-              <div class="instruction-item">
+              <div class="instruction-item instruction-item--lime">
                 <span class="instruction-key">SURVIVAL ITEMS</span>
                 <span class="instruction-desc">Collect keys, green batteries (+45% light), and medkits (+45 HP).</span>
               </div>
-              <div class="instruction-item">
+              <div class="instruction-item instruction-item--crimson">
                 <span class="instruction-key">HAZARDS &amp; PUZZLES</span>
                 <span class="instruction-desc">Avoid red stalkers &amp; live floor grids. Read notes for switch/code clues.</span>
               </div>
@@ -363,6 +413,13 @@
 
           <!-- Credits Panel -->
           <div id="panel-credits" class="panel-body hidden">
+            <div class="credits-hero">
+              <img class="credits-crest" src="assets/ward-emblem.jpg" alt="St. Jude Psychiatric Annex Emblem" />
+              <div class="credits-hero-copy">
+                <p class="credits-hero-title">LOCKED WARD // SECTOR 04</p>
+                <p class="credits-hero-sub">5-Sector Survival Horror Escape Experience</p>
+              </div>
+            </div>
             <div class="credits-list">
               <div class="credit-entry">
                 <span class="credit-role">GAME CONCEPT &amp; DIRECTION</span>

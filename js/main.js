@@ -8,6 +8,39 @@
     'panel-credits': { eyebrow: 'PERSONNEL ARCHIVE', title: 'CREDITS' },
   };
 
+  const SECTOR_PREVIEWS = {
+    1: {
+      badge: 'SECTOR 01 · ABANDONED ENTRANCE',
+      threat: 'THREAT: LOW',
+      desc: 'Explore the sealed Reception wing, recover keycards, and unlock the Extraction Airlock.',
+      tags: ['KEYCARDS', 'FLASHLIGHT', 'TUTORIAL'],
+    },
+    2: {
+      badge: 'SECTOR 02 · DARK CORRIDOR',
+      threat: 'THREAT: ELEVATED',
+      desc: 'Slip past crimson Stalkers & voltage arcs across blackout hallways and rotating emergency sirens.',
+      tags: ['STALKERS', 'BACKUP POWER', '3 KEYS'],
+    },
+    3: {
+      badge: 'SECTOR 03 · MEDICAL WARD',
+      threat: 'THREAT: HIGH',
+      desc: 'Flip bio-relays in order, sweep dark corners for hidden samples, and crack the 3-digit Bio-Lock.',
+      tags: ['ORDERED RELAYS', 'HIDDEN SAMPLES', 'KEYPAD'],
+    },
+    4: {
+      badge: 'SECTOR 04 · POWER BASEMENT',
+      threat: 'THREAT: SEVERE',
+      desc: 'Flip 3 breakers, recover the Fuse Core, ignite the generator, and outrun the 45s overload.',
+      tags: ['GENERATOR', 'SHOCK GRIDS', '45s ESCAPE'],
+    },
+    5: {
+      badge: 'SECTOR 05 · FINAL ESCAPE',
+      threat: 'THREAT: CRITICAL',
+      desc: 'Combine substations, Master Fuse, hidden Override Chip, and final cipher to breach St. Jude Exit.',
+      tags: ['APEX STALKERS', 'FINAL CIPHER', '50s COLLAPSE'],
+    },
+  };
+
   function loadSettings() {
     try {
       const raw = window.localStorage.getItem(CONFIG.STORAGE_KEY);
@@ -70,6 +103,11 @@
     ];
 
     const titleScreen = document.getElementById('title-screen');
+    const sectorPreviewCard = document.getElementById('sector-preview-card');
+    const sectorPreviewBadge = document.getElementById('sector-preview-badge');
+    const sectorPreviewThreat = document.getElementById('sector-preview-threat');
+    const sectorPreviewDesc = document.getElementById('sector-preview-desc');
+    const sectorPreviewTags = document.getElementById('sector-preview-tags');
     const pauseScreen = document.getElementById('pause-screen');
     const completeScreen = document.getElementById('level-complete-screen');
     const victoryScreen = document.getElementById('final-victory-screen');
@@ -185,6 +223,23 @@
 
     const shouldShowTouchControls = () =>
       settings.touchControls === null ? isTouchCapable() : Boolean(settings.touchControls);
+
+    const renderSectorPreview = (level) => {
+      const info = SECTOR_PREVIEWS[level] || SECTOR_PREVIEWS[1];
+      if (sectorPreviewCard) sectorPreviewCard.setAttribute('data-theme', String(level));
+      if (sectorPreviewBadge) sectorPreviewBadge.textContent = info.badge;
+      if (sectorPreviewThreat) sectorPreviewThreat.textContent = info.threat;
+      if (sectorPreviewDesc) sectorPreviewDesc.textContent = info.desc;
+      if (sectorPreviewTags) {
+        sectorPreviewTags.textContent = '';
+        info.tags.forEach((label) => {
+          const chip = document.createElement('span');
+          chip.className = 'sector-preview-tag';
+          chip.textContent = label;
+          sectorPreviewTags.appendChild(chip);
+        });
+      }
+    };
 
     const resetJoystickVisual = () => {
       if (touchKnob) {
@@ -707,15 +762,38 @@
     };
 
     levelPills.forEach((pill) => {
+      const pillLevel = Number(pill.getAttribute('data-level'));
+      pill.addEventListener('mouseenter', () => renderSectorPreview(pillLevel));
+      pill.addEventListener('focus', () => renderSectorPreview(pillLevel));
+      pill.addEventListener('mouseleave', () => renderSectorPreview(game.selectedLevel));
       pill.addEventListener('click', () => {
-        const level = Number(pill.getAttribute('data-level'));
-        if (!progressStore.isUnlocked(level)) return;
+        if (!progressStore.isUnlocked(pillLevel)) return;
         game.playUiSound();
-        game.setSelectedLevel(level);
-        progressStore.setCurrentLevel(level);
+        game.setSelectedLevel(pillLevel);
+        progressStore.setCurrentLevel(pillLevel);
         syncProgressPills();
+        renderSectorPreview(pillLevel);
         levelPills.forEach((btn) => btn.classList.toggle('is-selected', btn === pill));
       });
+    });
+
+    titleScreen?.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'touch' || game.state.mode !== GAME_STATES.TITLE) return;
+      const rect = titleScreen.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const nx = (event.clientX - rect.left) / rect.width;
+      const ny = (event.clientY - rect.top) / rect.height;
+      titleScreen.style.setProperty('--spot-x', `${(nx * 100).toFixed(1)}%`);
+      titleScreen.style.setProperty('--spot-y', `${(ny * 100).toFixed(1)}%`);
+      titleScreen.style.setProperty('--parallax-x', `${((0.5 - nx) * 18).toFixed(1)}px`);
+      titleScreen.style.setProperty('--parallax-y', `${((0.5 - ny) * 12).toFixed(1)}px`);
+    });
+
+    titleScreen?.addEventListener('pointerleave', () => {
+      titleScreen.style.setProperty('--spot-x', '52%');
+      titleScreen.style.setProperty('--spot-y', '48%');
+      titleScreen.style.setProperty('--parallax-x', '0px');
+      titleScreen.style.setProperty('--parallax-y', '0px');
     });
 
     continueButton?.addEventListener('click', () => {
@@ -920,6 +998,7 @@
       progressStore.resetAll();
       game.setSelectedLevel(1);
       syncProgressPills();
+      renderSectorPreview(1);
       levelPills.forEach((btn) =>
         btn.classList.toggle('is-selected', Number(btn.getAttribute('data-level')) === 1)
       );
@@ -1081,6 +1160,7 @@
       )
     );
     syncProgressPills();
+    renderSectorPreview(progressStore.data.currentLevel);
     game.init();
   }
 
