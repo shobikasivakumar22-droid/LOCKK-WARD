@@ -118,6 +118,7 @@
       this.hooks.onLevelChange?.(this.state.level, this.state.environment.levelName);
       this.hooks.onStaminaUpdate?.(this.state.player.stamina, this.state.player.exhausted);
       this.hooks.onHealthUpdate?.(this.state.player.health);
+      this.hooks.onBatteryUpdate?.(this.state.player.battery, this.state.player.flashlightOn);
       this._syncCurrentRoom(true);
       this._emitProgress();
     }
@@ -158,6 +159,7 @@
       this.hooks.onRoomChange?.(this.currentRoomName);
       this.hooks.onStaminaUpdate?.(this.state.player.stamina, false);
       this.hooks.onHealthUpdate?.(this.state.player.health);
+      this.hooks.onBatteryUpdate?.(this.state.player.battery, true);
     }
 
     _tick(timestamp) {
@@ -216,6 +218,7 @@
         this._syncCurrentRoom(false);
         this.hooks.onStaminaUpdate?.(this.state.player.stamina, this.state.player.exhausted);
         this.hooks.onHealthUpdate?.(this.state.player.health);
+        this.hooks.onBatteryUpdate?.(this.state.player.battery, this.state.player.flashlightOn);
         this._emitProgress();
         this.input.endFrame();
 

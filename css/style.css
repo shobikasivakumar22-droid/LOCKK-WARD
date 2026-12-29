@@ -244,6 +244,20 @@ body {
   box-shadow: 0 0 8px rgba(255, 42, 85, 0.45);
 }
 
+.battery-fill {
+  background: linear-gradient(90deg, #84cc16, #bef264);
+  box-shadow: 0 0 8px rgba(132, 204, 22, 0.45);
+}
+
+.battery-fill.is-low {
+  background: linear-gradient(90deg, #d97706, #fbbf24);
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.55);
+}
+
+.battery-fill.is-off {
+  opacity: 0.35;
+}
+
 /* Level Selector Pills on Main Menu */
 .level-selector {
   display: grid;

@@ -46,6 +46,7 @@
     const hudTimer = document.getElementById('hud-timer');
     const hudFps = document.getElementById('hud-fps');
     const hudHealthFill = document.getElementById('hud-health-fill');
+    const hudBatteryFill = document.getElementById('hud-battery-fill');
     const hudStaminaFill = document.getElementById('hud-stamina-fill');
     const missionHud = document.getElementById('mission-hud');
     const hudObjective = document.getElementById('hud-objective');
@@ -251,6 +252,12 @@
         if (hudHealthFill) {
           hudHealthFill.style.width = `${Math.round(health)}%`;
         }
+      },
+      onBatteryUpdate: (battery, flashlightOn) => {
+        if (!hudBatteryFill) return;
+        hudBatteryFill.style.width = `${Math.round(battery)}%`;
+        hudBatteryFill.classList.toggle('is-low', battery <= 20);
+        hudBatteryFill.classList.toggle('is-off', !flashlightOn);
       },
       onStaminaUpdate: (stamina, exhausted) => {
         if (!hudStaminaFill) return;

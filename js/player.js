@@ -38,6 +38,11 @@
       this.exhausted = false;
       this.staminaRegenDelay = 0;
 
+      this.maxBattery = 100;
+      this.battery = 100;
+      this.flashlightOn = true;
+      this.batteriesCollected = 0;
+
       this.maxHealth = 100;
       this.health = 100;
       this.invulnTimer = 0;
@@ -72,6 +77,8 @@
       this.nearbyDoor = null;
       this.nearbyInteractable = null;
       this.nearbySwitch = null;
+      this.nearbyTarget = null;
+      this.fxRipples = [];
       this.interactionPrompt = '';
       this.alertTimer = 0;
       this.alertText = '';
@@ -94,6 +101,15 @@
       this.isMoving = move.active;
       if (move.active) this.hasMoved = true;
       if (input.pointer.active) this.hasAimed = true;
+
+      if (input.consumePress('KeyF')) {
+        this.flashlightOn = !this.flashlightOn;
+        this._showToast(this.flashlightOn ? 'FLASHLIGHT ON' : 'FLASHLIGHT OFF (CONSERVING BATTERY)', 1.8);
+      }
+
+      if (this.flashlightOn && this.battery > 0) {
+        this.battery = Math.max(0, this.battery - 1.15 * dt);
+      }
 
       // Sprint stamina management with exhaustion hysteresis
       const wantsSprint = this.isMoving && input.isSprinting();
@@ -174,7 +190,9 @@
       }
 
       this._updateFootsteps(dt);
+      this._updateRipples(dt);
       this._collectNearbyKeys(environment);
+      this._collectNearbyBatteries(environment);
       this._collectNearbyHidden(environment);
       this._updateNearbyTargets(environment);
 
@@ -217,8 +235,23 @@
         if (Math.hypot(this.x - key.x, this.y - key.y) <= 28) {
           key.collected = true;
           this.keysCollected.add(key.id);
+          this._spawnRipple(key.x, key.y, key.color);
           this._showToast(`ACQUIRED: ${key.name}`);
           this._checkAuxPowerUnlock(environment);
+        }
+      }
+    }
+
+    _collectNearbyBatteries(environment) {
+      if (!environment.batteries) return;
+      for (const bat of environment.batteries) {
+        if (bat.collected) continue;
+        if (Math.hypot(this.x - bat.x, this.y - bat.y) <= 28) {
+          bat.collected = true;
+          this.batteriesCollected += 1;
+          this.battery = Math.min(this.maxBattery, this.battery + bat.charge);
+          this._spawnRipple(bat.x, bat.y, '#84cc16');
+          this._showToast(`BATTERY COLLECTED (+${bat.charge}% FLASHLIGHT)`, 2.6);
         }
       }
     }
@@ -230,6 +263,7 @@
         if (Math.hypot(this.x - obj.x, this.y - obj.y) <= 28) {
           obj.collected = true;
           this.hiddenCollected.add(obj.id);
+          this._spawnRipple(obj.x, obj.y, obj.color);
           this._showToast(`HIDDEN SAMPLE FOUND: ${obj.name} (${this.hiddenCollected.size}/${environment.hiddenObjects.length})`);
         }
       }
@@ -276,12 +310,20 @@
       this.nearbyDoor = null;
       this.nearbyInteractable = null;
       this.nearbySwitch = null;
+      this.nearbyTarget = null;
 
       if (closestSwitch && closestSwitchDist <= closestItemDist && closestSwitchDist <= closestDoorDist) {
         this.nearbySwitch = closestSwitch;
         this.interactionPrompt = closestSwitch.active
           ? `${closestSwitch.label} — ONLINE`
           : `[E / SPACE] ACTIVATE ${closestSwitch.label}`;
+        this.nearbyTarget = {
+          x: closestSwitch.x,
+          y: closestSwitch.y,
+          radius: 17,
+          color: closestSwitch.active ? '#00f5b8' : closestSwitch.color,
+          tag: closestSwitch.active ? 'ONLINE' : '[E] SWITCH',
+        };
         return;
       }
 
@@ -293,27 +335,69 @@
           this.interactionPrompt = environment.powerRestored
             ? 'GENERATOR ONLINE — REACH EAST EXIT LIFT!'
             : `[E / SPACE] IGNITE ${closestItem.label}`;
+        } else if (closestItem.type === 'aux-generator') {
+          this.interactionPrompt = closestItem.inspected
+            ? 'BACKUP GENERATOR ONLINE'
+            : `[E / SPACE] START ${closestItem.label}`;
         } else {
           const verb = closestItem.type === 'medkit' ? 'USE' : 'INSPECT';
           this.interactionPrompt = `[E / SPACE] ${verb} ${closestItem.label}`;
         }
+        this.nearbyTarget = {
+          x: closestItem.x,
+          y: closestItem.y,
+          radius: 18,
+          color: closestItem.color || '#00f5b8',
+          tag: closestItem.type === 'medkit' ? '[E] HEAL' : '[E] INTERACT',
+        };
         return;
       }
 
       if (closestDoor) {
         this.nearbyDoor = closestDoor;
+        const dx = closestDoor.orientation === 'h' ? closestDoor.x + closestDoor.length * 0.5 : closestDoor.x;
+        const dy = closestDoor.orientation === 'h' ? closestDoor.y : closestDoor.y + closestDoor.length * 0.5;
+        let tag = '[E] DOOR';
+        let color = '#00f5b8';
+
         if (closestDoor.state === 'locked') {
           if (closestDoor.requiredKey && this.keysCollected.has(closestDoor.requiredKey)) {
-            this.interactionPrompt = `[E / SPACE] UNLOCK (${closestDoor.requiredKeyName})`;
+            this.interactionPrompt = `[E / SPACE] UNLOCK (${closestDoor.requiredKeyName || 'KEY'})`;
+            tag = '[E] UNLOCK';
+            color = '#fbbf24';
           } else {
             this.interactionPrompt = closestDoor.lockMessage || 'LOCKED DOOR — CLEARANCE REQUIRED';
+            tag = 'LOCKED';
+            color = '#ff2a55';
           }
         } else if (closestDoor.state === 'closed') {
           this.interactionPrompt = '[E / SPACE] OPEN DOOR';
+          tag = '[E] OPEN';
         } else {
           this.interactionPrompt = '[E / SPACE] CLOSE DOOR';
+          tag = '[E] CLOSE';
         }
+
+        this.nearbyTarget = { x: dx, y: dy, radius: 22, color, tag };
         return;
+      }
+
+      // Highlight nearby keys/batteries within approach range before auto-pickup
+      for (const key of environment.keys) {
+        if (!key.collected && Math.hypot(this.x - key.x, this.y - key.y) <= 72) {
+          this.nearbyTarget = { x: key.x, y: key.y, radius: 18, color: key.color, tag: key.name };
+          this.interactionPrompt = `APPROACHING ${key.name}`;
+          return;
+        }
+      }
+      if (environment.batteries) {
+        for (const bat of environment.batteries) {
+          if (!bat.collected && Math.hypot(this.x - bat.x, this.y - bat.y) <= 72) {
+            this.nearbyTarget = { x: bat.x, y: bat.y, radius: 16, color: '#84cc16', tag: 'BATTERY' };
+            this.interactionPrompt = 'APPROACHING FLASHLIGHT BATTERY';
+            return;
+          }
+        }
       }
 
       this.interactionPrompt = '';
@@ -335,10 +419,24 @@
           this._igniteGenerator(item, environment);
           return;
         }
+        if (item.type === 'aux-generator') {
+          if (!item.inspected) {
+            item.inspected = true;
+            this.inspectedIds.add(item.id);
+            this.battery = this.maxBattery;
+            environment.darknessAlpha = Math.max(0.66, (environment.darknessAlpha ?? 0.88) - 0.18);
+            this._spawnRipple(item.x, item.y, '#22d3ee');
+          }
+          this._showToast(item.message, 4.0);
+          return;
+        }
         if (item.type === 'medkit' && !item.inspected) {
           this.health = Math.min(this.maxHealth, this.health + 45);
           this.stamina = this.maxStamina;
           this.exhausted = false;
+          this._spawnRipple(item.x, item.y, '#84cc16');
+        } else {
+          this._spawnRipple(item.x, item.y, item.color || '#00f5b8');
         }
         item.inspected = true;
         this.inspectedIds.add(item.id);
@@ -358,6 +456,7 @@
       if (sw.anyOrder) {
         sw.active = true;
         this.switchesActivated += 1;
+        this._spawnRipple(sw.x, sw.y, '#00f5b8');
         if (this.switchesActivated === environment.switches.length) {
           const nextMsg =
             environment.level === 5
@@ -375,6 +474,7 @@
       if (sw.order === expectedOrder) {
         sw.active = true;
         this.switchesActivated += 1;
+        this._spawnRipple(sw.x, sw.y, '#00f5b8');
 
         if (this.switchesActivated === environment.switches.length) {
           environment.switchesSolved = true;
@@ -410,6 +510,7 @@
           door.openAngle = door.orientation === 'h' ? -0.95 : 0.95;
           door.angle = door.openAngle;
           this.doorsUnlocked += 1;
+          this._spawnRipple(door.x, door.y, '#fbbf24');
           this._showToast(`DOOR UNLOCKED WITH ${door.requiredKeyName}`, 3.0);
           return;
         }
@@ -494,6 +595,7 @@
         h.speed *= 1.25;
       }
 
+      this._spawnRipple(item.x, item.y, '#00f5b8');
       this._showToast(item.message, 4.5);
     }
 
@@ -543,6 +645,28 @@
             this.isDead = true;
           }
           break;
+        }
+      }
+    }
+
+    _spawnRipple(x, y, color = '#00f5b8') {
+      this.fxRipples.push({
+        x,
+        y,
+        radius: 10,
+        maxRadius: 46,
+        color,
+        alpha: 0.95,
+      });
+    }
+
+    _updateRipples(dt) {
+      for (let i = this.fxRipples.length - 1; i >= 0; i--) {
+        const r = this.fxRipples[i];
+        r.radius += 95 * dt;
+        r.alpha = Math.max(0, 1 - r.radius / r.maxRadius);
+        if (r.radius >= r.maxRadius) {
+          this.fxRipples.splice(i, 1);
         }
       }
     }

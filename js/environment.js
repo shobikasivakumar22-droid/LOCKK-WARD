@@ -327,6 +327,11 @@
       },
     ];
 
+    const batteries = [
+      { id: 'l1-bat-1', x: 248, y: 224, charge: 45, collected: false },
+      { id: 'l1-bat-2', x: 736, y: 512, charge: 45, collected: false },
+    ];
+
     const exitZone = {
       x: 1114,
       y: 564,
@@ -351,6 +356,7 @@
       emergencyLights: [],
       hazards: [],
       keys,
+      batteries,
       interactables,
       exitZone,
     };
@@ -741,6 +747,16 @@
         message: 'LOG #88: Evacuation Stairwell (SE) unlocks only with the Golden Evacuation Key.',
       },
       {
+        id: 'l2-aux-gen',
+        type: 'aux-generator',
+        label: 'BACKUP GENERATOR',
+        x: 142,
+        y: 594,
+        color: '#22d3ee',
+        inspected: false,
+        message: 'BACKUP GENERATOR ONLINE: Emergency lighting boosted & flashlight recharged!',
+      },
+      {
         id: 'l2-medkit-east',
         type: 'medkit',
         label: 'EMERGENCY STIM-PACK',
@@ -750,6 +766,12 @@
         inspected: false,
         message: 'STIM-PACK APPLIED: +45 Health & full sprint stamina restored.',
       },
+    ];
+
+    const batteries = [
+      { id: 'l2-bat-1', x: 188, y: 362, charge: 45, collected: false },
+      { id: 'l2-bat-2', x: 1126, y: 98, charge: 45, collected: false },
+      { id: 'l2-bat-3', x: 420, y: 624, charge: 45, collected: false },
     ];
 
     const exitZone = {
@@ -776,6 +798,7 @@
       emergencyLights,
       hazards,
       keys,
+      batteries,
       interactables,
       exitZone,
     };
@@ -1149,6 +1172,12 @@
       },
     ];
 
+    const batteries = [
+      { id: 'l3-bat-1', x: 366, y: 224, charge: 45, collected: false },
+      { id: 'l3-bat-2', x: 1094, y: 224, charge: 45, collected: false },
+      { id: 'l3-bat-3', x: 764, y: 624, charge: 45, collected: false },
+    ];
+
     const exitZone = {
       x: 1070,
       y: 582,
@@ -1173,6 +1202,7 @@
       emergencyLights,
       hazards,
       keys: [],
+      batteries,
       switches,
       hiddenObjects,
       puzzleCode: '409',
@@ -1557,6 +1587,12 @@
       },
     ];
 
+    const batteries = [
+      { id: 'l4-bat-1', x: 224, y: 184, charge: 45, collected: false },
+      { id: 'l4-bat-2', x: 864, y: 106, charge: 45, collected: false },
+      { id: 'l4-bat-3', x: 844, y: 584, charge: 45, collected: false },
+    ];
+
     const exitZone = {
       x: 1106,
       y: 578,
@@ -1583,6 +1619,7 @@
       shockZones,
       hazards,
       keys,
+      batteries,
       switches,
       hiddenObjects: [],
       powerRestored: false,
@@ -2017,6 +2054,12 @@
       },
     ];
 
+    const batteries = [
+      { id: 'l5-bat-1', x: 148, y: 146, charge: 45, collected: false },
+      { id: 'l5-bat-2', x: 378, y: 496, charge: 45, collected: false },
+      { id: 'l5-bat-3', x: 796, y: 628, charge: 45, collected: false },
+    ];
+
     const exitZone = {
       x: 1135,
       y: 577,
@@ -2043,6 +2086,7 @@
       shockZones,
       hazards,
       keys,
+      batteries,
       switches,
       hiddenObjects,
       puzzleCode: '715',

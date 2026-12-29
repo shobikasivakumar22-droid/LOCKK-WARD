@@ -77,12 +77,15 @@
       this._drawSwitches(env.switches, state.elapsedTime);
       this._drawHiddenObjects(env.hiddenObjects, state.player, state.aimTarget, state.elapsedTime);
       this._drawKeys(env.keys, state.elapsedTime);
+      this._drawBatteries(env.batteries, state.elapsedTime);
       this._drawAmbientLights(env.lights, state.elapsedTime, state.flickerEnabled);
       this._drawEmergencyLights(env.emergencyLights, state.elapsedTime);
       this._drawDarknessAndShadows(state, env);
       this._drawWalls(env.walls);
       this._drawDoors(env.doors, state.elapsedTime);
       this._drawHazards(env.hazards, state.elapsedTime);
+      this._drawRipples(state.player.fxRipples);
+      this._drawProximityFeedback(state.player.nearbyTarget, state.elapsedTime);
       this._drawPlayerFootsteps(state.player.footsteps);
       this._drawPlayerSprite(state.player, state.elapsedTime);
       this._drawDustMotes(state.dustMotes);
@@ -796,20 +799,23 @@
       lctx.fill();
 
       const angle = Math.atan2(aimTarget.y - player.y, aimTarget.x - player.x);
-      const beamScale = state.flashlightIntensity ?? 1;
+      const batteryFactor = player.battery <= 0 ? 0.35 : player.battery < 20 ? 0.65 + Math.sin(state.elapsedTime * 18) * 0.15 : 1;
+      const beamScale = (state.flashlightIntensity ?? 1) * batteryFactor;
       const beamLength = Math.round(440 * Math.min(1.25, 0.85 + beamScale * 0.15));
       const spread = 0.36;
 
-      const cone = lctx.createRadialGradient(player.x, player.y, 12, player.x, player.y, beamLength);
-      cone.addColorStop(0, `rgba(0, 0, 0, ${Math.min(1, 0.95 * beamScale)})`);
-      cone.addColorStop(0.65, `rgba(0, 0, 0, ${Math.min(0.88, 0.6 * beamScale)})`);
-      cone.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      lctx.fillStyle = cone;
-      lctx.beginPath();
-      lctx.moveTo(player.x, player.y);
-      lctx.arc(player.x, player.y, beamLength, angle - spread, angle + spread);
-      lctx.closePath();
-      lctx.fill();
+      if (player.flashlightOn !== false) {
+        const cone = lctx.createRadialGradient(player.x, player.y, 12, player.x, player.y, beamLength);
+        cone.addColorStop(0, `rgba(0, 0, 0, ${Math.min(1, 0.95 * beamScale)})`);
+        cone.addColorStop(0.65, `rgba(0, 0, 0, ${Math.min(0.88, 0.6 * beamScale)})`);
+        cone.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        lctx.fillStyle = cone;
+        lctx.beginPath();
+        lctx.moveTo(player.x, player.y);
+        lctx.arc(player.x, player.y, beamLength, angle - spread, angle + spread);
+        lctx.closePath();
+        lctx.fill();
+      }
 
       // Subtle visibility around active room lights & emergency sirens
       for (const light of env.lights) {
@@ -1046,6 +1052,45 @@
       }
     }
 
+    _drawBatteries(batteries, elapsedTime) {
+      if (!batteries || batteries.length === 0) return;
+      const { ctx } = this;
+
+      for (const bat of batteries) {
+        if (bat.collected) continue;
+        const bob = Math.sin(elapsedTime * 3.8 + bat.x) * 2;
+        const pulse = 0.65 + 0.35 * Math.sin(elapsedTime * 4.8 + bat.y);
+
+        ctx.save();
+        ctx.translate(bat.x, bat.y + bob);
+
+        const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
+        glow.addColorStop(0, '#84cc16');
+        glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.globalAlpha = 0.34 * pulse;
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = 1;
+        // Battery casing + cap
+        ctx.fillStyle = '#182b14';
+        ctx.strokeStyle = '#a3e635';
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(-6, -8, 12, 16);
+        ctx.strokeRect(-6, -8, 12, 16);
+        ctx.fillStyle = '#bef264';
+        ctx.fillRect(-3, -11, 6, 3);
+        // Charge bars
+        ctx.fillStyle = '#84cc16';
+        ctx.fillRect(-3.5, 2, 7, 3.5);
+        ctx.fillRect(-3.5, -3.5, 7, 3.5);
+
+        ctx.restore();
+      }
+    }
+
     _drawKeys(keys, elapsedTime) {
       const { ctx } = this;
 
@@ -1131,7 +1176,7 @@
           ctx.fillStyle = '#ecfccb';
           ctx.fillRect(-1.5, -4, 3, 8);
           ctx.fillRect(-4, -1.5, 8, 3);
-        } else if (item.type === 'puzzle-console' || item.type === 'generator-console') {
+        } else if (item.type === 'puzzle-console' || item.type === 'generator-console' || item.type === 'aux-generator') {
           ctx.fillStyle = '#12262e';
           ctx.strokeStyle = item.color || '#22d3ee';
           ctx.lineWidth = 2;
@@ -1193,7 +1238,8 @@
         let angleDiff = Math.abs(((objAngle - aimAngle + Math.PI) % (Math.PI * 2)) - Math.PI);
         if (angleDiff > Math.PI) angleDiff = Math.PI * 2 - angleDiff;
 
-        const illuminated = dist < 115 || (dist < 380 && angleDiff < 0.36);
+        const illuminated =
+          dist < 115 || (player.flashlightOn !== false && dist < 380 && angleDiff < 0.36);
         const visibility = illuminated ? 1 : 0.24 + 0.1 * Math.sin(elapsedTime * 3 + obj.x);
 
         ctx.save();
@@ -1766,6 +1812,68 @@
       const alpha = Math.min(0.45, damageFlashTimer * 0.9);
       ctx.fillStyle = `rgba(220, 38, 38, ${alpha})`;
       ctx.fillRect(0, 0, CONFIG.CANVAS_WIDTH, CONFIG.CANVAS_HEIGHT);
+    }
+
+    _drawRipples(ripples) {
+      if (!ripples || ripples.length === 0) return;
+      const { ctx } = this;
+
+      for (const r of ripples) {
+        ctx.save();
+        ctx.globalAlpha = r.alpha;
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    _drawProximityFeedback(target, elapsedTime) {
+      if (!target) return;
+      const { ctx } = this;
+      const pulse = 1 + Math.sin(elapsedTime * 7) * 0.12;
+      const r = target.radius * pulse;
+      const bracket = 6;
+
+      ctx.save();
+      ctx.translate(target.x, target.y);
+      ctx.strokeStyle = target.color;
+      ctx.lineWidth = 2;
+
+      // Animated corner targeting brackets around the approached object
+      const corners = [
+        [-r, -r, 1, 1],
+        [r, -r, -1, 1],
+        [r, r, -1, -1],
+        [-r, r, 1, -1],
+      ];
+      ctx.beginPath();
+      for (const [cx, cy, sx, sy] of corners) {
+        ctx.moveTo(cx, cy + sy * bracket);
+        ctx.lineTo(cx, cy);
+        ctx.lineTo(cx + sx * bracket, cy);
+      }
+      ctx.stroke();
+
+      // Floating action tag directly above target
+      if (target.tag) {
+        ctx.font = 'bold 10px "Courier New", monospace';
+        const w = ctx.measureText(target.tag).width + 12;
+        const y = -r - 14;
+        ctx.fillStyle = 'rgba(4, 9, 11, 0.88)';
+        ctx.fillRect(-w * 0.5, y - 8, w, 16);
+        ctx.strokeStyle = target.color;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(-w * 0.5, y - 8, w, 16);
+        ctx.fillStyle = '#f1f5f9';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(target.tag, 0, y);
+      }
+
+      ctx.restore();
     }
 
     /**
