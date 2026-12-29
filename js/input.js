@@ -29,8 +29,8 @@
       window.addEventListener('keydown', this._onKeyDown);
       window.addEventListener('keyup', this._onKeyUp);
       window.addEventListener('blur', this._onBlur);
-      this.canvas.addEventListener('pointermove', this._onPointerMove);
-      this.canvas.addEventListener('pointerleave', this._onPointerLeave);
+      window.addEventListener('pointermove', this._onPointerMove);
+      document.addEventListener('pointerleave', this._onPointerLeave);
     }
 
     /**
@@ -92,8 +92,8 @@
       window.removeEventListener('keydown', this._onKeyDown);
       window.removeEventListener('keyup', this._onKeyUp);
       window.removeEventListener('blur', this._onBlur);
-      this.canvas.removeEventListener('pointermove', this._onPointerMove);
-      this.canvas.removeEventListener('pointerleave', this._onPointerLeave);
+      window.removeEventListener('pointermove', this._onPointerMove);
+      document.removeEventListener('pointerleave', this._onPointerLeave);
     }
   }
 

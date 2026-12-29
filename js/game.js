@@ -172,8 +172,8 @@
       const flickerWave = Math.sin(this.state.elapsedTime * 11) * Math.sin(this.state.elapsedTime * 3.7);
       this.state.lampIntensity = flickerWave > 0.88 ? 0.45 : 0.92 + Math.sin(this.state.elapsedTime * 2) * 0.08;
 
-      // Aim flashlight toward pointer during active play, or gently sweep on title screen
-      if (this.state.mode === GAME_STATES.PLAYING && this.input.pointer.active) {
+      // Aim flashlight/parallax toward pointer, or gently sweep when idle on title screen
+      if (this.input.pointer.active) {
         this.state.aimTarget.x = this.input.pointer.x;
         this.state.aimTarget.y = this.input.pointer.y;
       } else if (this.state.mode === GAME_STATES.TITLE) {

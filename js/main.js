@@ -21,7 +21,14 @@
       throw new Error('Missing #game-canvas element.');
     }
 
+    let isEntering = false;
+
     const syncUi = (mode) => {
+      if (mode === GAME_STATES.TITLE) {
+        isEntering = false;
+        titleScreen?.classList.remove('is-entering');
+      }
+
       titleScreen?.classList.toggle('hidden', mode !== GAME_STATES.TITLE);
       pauseScreen?.classList.toggle('hidden', mode !== GAME_STATES.PAUSED);
       hud?.classList.toggle('hidden', mode === GAME_STATES.TITLE);
@@ -40,10 +47,26 @@
       },
     });
 
-    startButton?.addEventListener('click', () => game.start());
+    const enterWard = () => {
+      if (isEntering || game.state.mode !== GAME_STATES.TITLE) return;
+      isEntering = true;
+      titleScreen?.classList.add('is-entering');
+      window.setTimeout(() => {
+        game.start();
+      }, 360);
+    };
+
+    startButton?.addEventListener('click', enterWard);
     pauseButton?.addEventListener('click', () => game.togglePause());
     resumeButton?.addEventListener('click', () => game.togglePause());
     restartButton?.addEventListener('click', () => game.reset());
+
+    window.addEventListener('keydown', (event) => {
+      if (event.code === 'Enter' && !event.repeat && game.state.mode === GAME_STATES.TITLE) {
+        event.preventDefault();
+        enterWard();
+      }
+    });
 
     game.init();
   }
