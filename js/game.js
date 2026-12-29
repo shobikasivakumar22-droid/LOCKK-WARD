@@ -1,6 +1,6 @@
 (() => {
   const LockedWard = (window.LockedWard = window.LockedWard || {});
-  const { CONFIG, GAME_STATES, InputHandler, Renderer, Player, createHospitalEnvironment } = LockedWard;
+  const { CONFIG, GAME_STATES, CollisionSystem, InputHandler, Renderer, Player, createHospitalEnvironment } = LockedWard;
 
   /**
    * Core game controller managing initialization, state, loop timing, and rendering.
@@ -17,6 +17,7 @@
       this.canvas = canvas;
       this.hooks = hooks;
       this.renderer = new Renderer(canvas);
+      this.collision = new CollisionSystem();
       this.input = new InputHandler(canvas, {
         onPauseToggle: () => this.togglePause(),
         shouldCaptureKeys: () => this.state.mode === GAME_STATES.PLAYING,
@@ -192,7 +193,13 @@
       }
 
       if (this.state.mode === GAME_STATES.PLAYING) {
-        this.state.player.update(dt, this.input, this.state.aimTarget, this.state.environment);
+        this.state.player.update(
+          dt,
+          this.input,
+          this.state.aimTarget,
+          this.state.environment,
+          this.collision
+        );
         this._syncCurrentRoom(false);
         this.hooks.onStaminaUpdate?.(this.state.player.stamina, this.state.player.exhausted);
         this.input.endFrame();

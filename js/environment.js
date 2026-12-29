@@ -123,13 +123,13 @@
     ];
 
     const doors = [
-      { id: 'door-ward-4a', x: 180, y: 283, length: 68, orientation: 'h', state: 'ajar', angle: -0.55, color: '#2b4f5e', frameColor: '#4c7b8c' },
+      { id: 'door-ward-4a', x: 180, y: 283, length: 68, orientation: 'h', state: 'ajar', angle: -0.85, color: '#2b4f5e', frameColor: '#4c7b8c' },
       { id: 'door-nurse', x: 592, y: 283, length: 72, orientation: 'h', state: 'open', angle: -1.15, color: '#5c4625', frameColor: '#8c6b3b' },
-      { id: 'door-lab', x: 988, y: 283, length: 68, orientation: 'h', state: 'ajar', angle: -0.35, color: '#333b63', frameColor: '#5d68a6' },
+      { id: 'door-lab', x: 988, y: 283, length: 68, orientation: 'h', state: 'ajar', angle: -0.82, color: '#333b63', frameColor: '#5d68a6' },
       { id: 'door-supply', x: 210, y: 431, length: 68, orientation: 'h', state: 'open', angle: 1.05, color: '#3a4a2a', frameColor: '#67824b' },
-      { id: 'door-lobby', x: 572, y: 431, length: 72, orientation: 'h', state: 'ajar', angle: 0.48, color: '#542d42', frameColor: '#8a4c6e' },
+      { id: 'door-lobby', x: 572, y: 431, length: 72, orientation: 'h', state: 'ajar', angle: 0.85, color: '#542d42', frameColor: '#8a4c6e' },
       { id: 'door-exit-entry', x: 988, y: 431, length: 68, orientation: 'h', state: 'locked', angle: 0, color: '#451d23', frameColor: '#b53232' },
-      { id: 'door-ward-nurse', x: 433, y: 166, length: 52, orientation: 'v', state: 'ajar', angle: 0.45, color: '#344c54', frameColor: '#5e8491' },
+      { id: 'door-ward-nurse', x: 433, y: 166, length: 52, orientation: 'v', state: 'ajar', angle: 0.95, color: '#344c54', frameColor: '#5e8491' },
       { id: 'door-lobby-exit', x: 833, y: 536, length: 54, orientation: 'v', state: 'locked', angle: 0, color: '#451d23', frameColor: '#b53232' },
       // Main exterior containment bulkhead on east corridor end
       { id: 'door-bulkhead', x: 1228, y: 318, length: 88, orientation: 'v', state: 'locked', angle: 0, color: '#3b1c22', frameColor: '#ef4444' },

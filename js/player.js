@@ -1,18 +1,6 @@
 (() => {
   const LockedWard = (window.LockedWard = window.LockedWard || {});
-
-  const SOLID_PROP_TYPES = new Set([
-    'bed',
-    'op-table',
-    'desk',
-    'cabinet',
-    'table',
-    'cart',
-    'lab-bench',
-    'rack',
-    'cooler',
-    'breaker',
-  ]);
+  const { CollisionSystem } = LockedWard;
 
   /**
    * Rotates an angle toward a target angle along the shortest arc.
@@ -69,6 +57,8 @@
       this.interactionPrompt = '';
       this.alertTimer = 0;
       this.alertText = '';
+
+      this._fallbackCollision = new CollisionSystem();
     }
 
     /**
@@ -77,8 +67,9 @@
      * @param {object} input
      * @param {{ x: number, y: number }} aimTarget
      * @param {object} environment
+     * @param {CollisionSystem} [collisionSystem]
      */
-    update(dt, input, aimTarget, environment) {
+    update(dt, input, aimTarget, environment, collisionSystem = this._fallbackCollision) {
       const move = input.getMovementVector();
       this.isMoving = move.active;
 
@@ -119,21 +110,9 @@
         this.vy = 0;
       }
 
-      const colliders = this._collectColliders(environment);
-      this.hitBoundary = false;
-
-      // Axis-separated movement against hospital boundaries and colliders
-      this.x += this.vx * dt;
-      if (this._resolveCollisions(colliders, environment.outerBounds)) {
-        this.vx = 0;
-        this.hitBoundary = true;
-      }
-
-      this.y += this.vy * dt;
-      if (this._resolveCollisions(colliders, environment.outerBounds)) {
-        this.vy = 0;
-        this.hitBoundary = true;
-      }
+      // Accurate sub-stepped collision detection & smooth sliding
+      const result = collisionSystem.moveAndSlide(this, dt, environment);
+      this.hitBoundary = result.collided;
 
       if (move.active) {
         this.moveAngle = Math.atan2(move.y, move.x);
@@ -184,7 +163,7 @@
       }
 
       if (input.consumePress('KeyE') || input.consumePress('Space')) {
-        this._interactWithDoor();
+        this._interactWithDoor(collisionSystem);
       }
     }
 
@@ -214,7 +193,7 @@
       }
     }
 
-    _interactWithDoor() {
+    _interactWithDoor(collisionSystem) {
       const door = this.nearbyDoor;
       if (!door) return;
 
@@ -232,14 +211,12 @@
         door.state = 'open';
         door.angle = door.openAngle;
       } else {
-        // Avoid closing a door directly on top of the player
+        // Prevent closing a door onto the player
         const box =
           door.orientation === 'h'
             ? { x: door.x, y: door.y - 6, w: door.length, h: 12 }
             : { x: door.x - 6, y: door.y, w: 12, h: door.length };
-        const closestX = Math.max(box.x, Math.min(this.x, box.x + box.w));
-        const closestY = Math.max(box.y, Math.min(this.y, box.y + box.h));
-        if (Math.hypot(this.x - closestX, this.y - closestY) < this.radius + 4) {
+        if (collisionSystem.overlapsBox(this, box, 4)) {
           this.alertText = 'STEP CLEAR OF DOORWAY';
           this.alertTimer = 1.0;
           return;
@@ -273,86 +250,6 @@
           this.footsteps.splice(i, 1);
         }
       }
-    }
-
-    _collectColliders(environment) {
-      const boxes = [...environment.walls];
-
-      for (const door of environment.doors) {
-        if (door.state !== 'locked' && door.state !== 'closed') continue;
-        if (door.orientation === 'h') {
-          boxes.push({ x: door.x, y: door.y - 5, w: door.length, h: 10 });
-        } else {
-          boxes.push({ x: door.x - 5, y: door.y, w: 10, h: door.length });
-        }
-      }
-
-      for (const prop of environment.props) {
-        if (SOLID_PROP_TYPES.has(prop.type) && prop.w && prop.h) {
-          boxes.push({ x: prop.x, y: prop.y, w: prop.w, h: prop.h });
-        }
-      }
-
-      return boxes;
-    }
-
-    /**
-     * Resolves outer boundary clamping and solid AABB collisions.
-     * @returns {boolean} True if any boundary or obstacle stopped movement.
-     */
-    _resolveCollisions(boxes, bounds) {
-      let collided = false;
-
-      const minX = bounds.x + this.radius;
-      const maxX = bounds.x + bounds.width - this.radius;
-      const minY = bounds.y + this.radius;
-      const maxY = bounds.y + bounds.height - this.radius;
-
-      if (this.x < minX) {
-        this.x = minX;
-        collided = true;
-      } else if (this.x > maxX) {
-        this.x = maxX;
-        collided = true;
-      }
-
-      if (this.y < minY) {
-        this.y = minY;
-        collided = true;
-      } else if (this.y > maxY) {
-        this.y = maxY;
-        collided = true;
-      }
-
-      for (const box of boxes) {
-        const closestX = Math.max(box.x, Math.min(this.x, box.x + box.w));
-        const closestY = Math.max(box.y, Math.min(this.y, box.y + box.h));
-        const dx = this.x - closestX;
-        const dy = this.y - closestY;
-        const distSq = dx * dx + dy * dy;
-
-        if (distSq < this.radius * this.radius) {
-          collided = true;
-          const dist = Math.sqrt(distSq);
-          if (dist > 0.0001) {
-            const overlap = this.radius - dist;
-            this.x += (dx / dist) * overlap;
-            this.y += (dy / dist) * overlap;
-          } else {
-            const leftPen = this.x - box.x;
-            const rightPen = box.x + box.w - this.x;
-            const topPen = this.y - box.y;
-            const bottomPen = box.y + box.h - this.y;
-            const minPen = Math.min(leftPen, rightPen, topPen, bottomPen);
-            if (minPen === leftPen) this.x = box.x - this.radius;
-            else if (minPen === rightPen) this.x = box.x + box.w + this.radius;
-            else if (minPen === topPen) this.y = box.y - this.radius;
-            else this.y = box.y + box.h + this.radius;
-          }
-        }
-      }
-
-      return collided;
     }
   }
 
