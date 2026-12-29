@@ -2,14 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Locked Ward</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <main class="viewport" aria-label="Locked Ward Game">
     <div id="game-shell" class="game-shell">
-      <canvas id="game-canvas" width="1280" height="720" aria-label="Locked Ward Game Canvas"></canvas>
+      <div class="canvas-stage">
+        <canvas id="game-canvas" width="1280" height="720" aria-label="Locked Ward Game Canvas"></canvas>
+      </div>
 
       <!-- Atmospheric screen overlays -->
       <div class="fx-mist" aria-hidden="true"></div>
@@ -161,6 +163,20 @@
         <span><kbd>F</kbd> Light</span>
         <span><kbd>E</kbd> Interact</span>
         <span><kbd>M</kbd> Mute</span>
+      </div>
+
+      <!-- Mobile & Tablet Virtual Touch Controls -->
+      <div id="touch-controls" class="touch-controls hidden" aria-label="Touch Controls">
+        <div id="touch-joystick" class="touch-joystick" role="application" aria-label="Movement Joystick">
+          <div class="touch-joystick-ring" aria-hidden="true"></div>
+          <div id="touch-joystick-knob" class="touch-joystick-knob" aria-hidden="true"></div>
+        </div>
+
+        <div class="touch-actions">
+          <button id="touch-light" class="touch-btn touch-btn--utility" type="button" aria-label="Toggle Flashlight">LIGHT</button>
+          <button id="touch-sprint" class="touch-btn touch-btn--utility" type="button" aria-label="Hold to Sprint">SPRINT</button>
+          <button id="touch-interact" class="touch-btn touch-btn--primary" type="button" aria-label="Interact or Open Door">ACT</button>
+        </div>
       </div>
 
       <!-- Level 1 Narrative / Pickup Toast -->
@@ -320,6 +336,14 @@
                   <span class="setting-hint">Silence footsteps, doors, and ambient SFX (Key: M)</span>
                 </span>
                 <input id="setting-mute" class="neon-toggle" type="checkbox" />
+              </label>
+
+              <label class="setting-row" for="setting-touch">
+                <span class="setting-info">
+                  <span class="setting-name">On-Screen Touch Controls</span>
+                  <span class="setting-hint">Virtual joystick &amp; action buttons (auto on touch devices)</span>
+                </span>
+                <input id="setting-touch" class="neon-toggle" type="checkbox" />
               </label>
             </div>
 

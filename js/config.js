@@ -19,6 +19,7 @@
       flashlightIntensity: 1,
       masterVolume: 0.8,
       muted: false,
+      touchControls: null,
     }),
     SCORE_VALUES: Object.freeze({
       KEY_PICKUP: 250,

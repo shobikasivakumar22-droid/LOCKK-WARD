@@ -172,7 +172,15 @@
     const volumeSlider = document.getElementById('setting-volume');
     const volumeValue = document.getElementById('setting-volume-value');
     const muteToggle = document.getElementById('setting-mute');
+    const touchToggle = document.getElementById('setting-touch');
     const resetSettingsButton = document.getElementById('btn-reset-settings');
+
+    const touchControlsEl = document.getElementById('touch-controls');
+    const touchJoystick = document.getElementById('touch-joystick');
+    const touchKnob = document.getElementById('touch-joystick-knob');
+    const touchInteractBtn = document.getElementById('touch-interact');
+    const touchSprintBtn = document.getElementById('touch-sprint');
+    const touchLightBtn = document.getElementById('touch-light');
 
     if (!(canvas instanceof HTMLCanvasElement)) {
       throw new Error('Missing #game-canvas element.');
@@ -189,6 +197,18 @@
     let progress = loadProgress();
     let activeRoomName = 'ABANDONED ENTRANCE';
 
+    const isTouchCapable = () =>
+      window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+
+    const shouldShowTouchControls = () =>
+      settings.touchControls === null ? isTouchCapable() : Boolean(settings.touchControls);
+
+    const resetJoystickVisual = () => {
+      if (touchKnob) {
+        touchKnob.style.transform = 'translate(0px, 0px)';
+      }
+      touchSprintBtn?.classList.remove('is-active');
+    };
     const clearPauseSubmenus = () => {
       pendingConfirmAction = null;
       pauseConfirmBox?.classList.add('hidden');
@@ -333,9 +353,11 @@
       const showHud = mode === GAME_STATES.PLAYING || mode === GAME_STATES.PAUSED;
       hud?.classList.toggle('hidden', !showHud);
       missionHud?.classList.toggle('hidden', mode !== GAME_STATES.PLAYING);
-      hudControlsChip?.classList.toggle('hidden', mode !== GAME_STATES.PLAYING);
+      hudControlsChip?.classList.toggle('hidden', mode !== GAME_STATES.PLAYING || shouldShowTouchControls());
+      touchControlsEl?.classList.toggle('hidden', mode !== GAME_STATES.PLAYING || !shouldShowTouchControls());
 
       if (mode !== GAME_STATES.PLAYING) {
+        resetJoystickVisual();
         hudToast?.classList.add('hidden');
         hudTimerPill?.classList.add('hidden');
         dangerPulseEl?.classList.remove('is-active');
@@ -590,6 +612,17 @@
       if (muteToggle instanceof HTMLInputElement) {
         muteToggle.checked = Boolean(settings.muted);
       }
+      if (touchToggle instanceof HTMLInputElement) {
+        touchToggle.checked = shouldShowTouchControls();
+      }
+      touchControlsEl?.classList.toggle(
+        'hidden',
+        game.state.mode !== GAME_STATES.PLAYING || !shouldShowTouchControls()
+      );
+      hudControlsChip?.classList.toggle(
+        'hidden',
+        game.state.mode !== GAME_STATES.PLAYING || shouldShowTouchControls()
+      );
       muteButton?.classList.toggle('is-muted', Boolean(settings.muted));
       muteButton?.setAttribute('aria-pressed', String(Boolean(settings.muted)));
       iconAudioOn?.classList.toggle('hidden', Boolean(settings.muted));
@@ -838,10 +871,94 @@
       }
     });
 
+    touchToggle?.addEventListener('change', () => {
+      if (touchToggle instanceof HTMLInputElement) {
+        applySettings({ ...settings, touchControls: touchToggle.checked });
+      }
+    });
+
     resetSettingsButton?.addEventListener('click', () => {
       applySettings({ ...CONFIG.DEFAULT_SETTINGS });
       game.playUiSound();
     });
+
+    // Multi-touch virtual joystick & action buttons
+    if (touchJoystick) {
+      let activeJoyPointerId = null;
+
+      const updateJoystick = (clientX, clientY) => {
+        const rect = touchJoystick.getBoundingClientRect();
+        const cx = rect.left + rect.width * 0.5;
+        const cy = rect.top + rect.height * 0.5;
+        const maxRadius = rect.width * 0.36;
+
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > maxRadius) {
+          dx = (dx / dist) * maxRadius;
+          dy = (dy / dist) * maxRadius;
+        }
+
+        if (touchKnob) {
+          touchKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+        }
+
+        game.input.setVirtualMove(dx / maxRadius, dy / maxRadius);
+      };
+
+      const releaseJoystick = (event) => {
+        if (event.pointerId !== activeJoyPointerId) return;
+        activeJoyPointerId = null;
+        game.input.setVirtualMove(0, 0);
+        resetJoystickVisual();
+      };
+
+      touchJoystick.addEventListener('pointerdown', (event) => {
+        if (activeJoyPointerId !== null) return;
+        event.preventDefault();
+        activeJoyPointerId = event.pointerId;
+        touchJoystick.setPointerCapture?.(event.pointerId);
+        updateJoystick(event.clientX, event.clientY);
+      });
+
+      touchJoystick.addEventListener('pointermove', (event) => {
+        if (event.pointerId !== activeJoyPointerId) return;
+        event.preventDefault();
+        updateJoystick(event.clientX, event.clientY);
+      });
+
+      touchJoystick.addEventListener('pointerup', releaseJoystick);
+      touchJoystick.addEventListener('pointercancel', releaseJoystick);
+    }
+
+    touchInteractBtn?.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      touchInteractBtn.classList.add('is-active');
+      game.input.triggerPress('KeyE');
+    });
+    touchInteractBtn?.addEventListener('pointerup', () => touchInteractBtn.classList.remove('is-active'));
+    touchInteractBtn?.addEventListener('pointercancel', () => touchInteractBtn.classList.remove('is-active'));
+
+    touchLightBtn?.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      touchLightBtn.classList.add('is-active');
+      game.input.triggerPress('KeyF');
+    });
+    touchLightBtn?.addEventListener('pointerup', () => touchLightBtn.classList.remove('is-active'));
+    touchLightBtn?.addEventListener('pointercancel', () => touchLightBtn.classList.remove('is-active'));
+
+    touchSprintBtn?.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      touchSprintBtn.classList.add('is-active');
+      game.input.setVirtualSprint(true);
+    });
+    const stopTouchSprint = () => {
+      touchSprintBtn?.classList.remove('is-active');
+      game.input.setVirtualSprint(false);
+    };
+    touchSprintBtn?.addEventListener('pointerup', stopTouchSprint);
+    touchSprintBtn?.addEventListener('pointercancel', stopTouchSprint);
 
     window.addEventListener(
       'keydown',

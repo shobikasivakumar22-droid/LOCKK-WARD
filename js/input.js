@@ -26,6 +26,8 @@
       this.callbacks = callbacks;
       this.keys = new Set();
       this.justPressed = new Set();
+      this.virtualMove = { x: 0, y: 0, active: false };
+      this.virtualSprint = false;
       this.pointer = {
         x: CONFIG.CANVAS_WIDTH * 0.5,
         y: CONFIG.CANVAS_HEIGHT * 0.5,
@@ -77,6 +79,11 @@
      * @param {PointerEvent} event
      */
     _handlePointerMove(event) {
+      // On touch devices, only aim flashlight when touching the canvas directly
+      if (event.pointerType === 'touch' && event.target !== this.canvas) {
+        return;
+      }
+
       const rect = this.canvas.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
 
@@ -86,6 +93,40 @@
       this.pointer.x = Math.max(0, Math.min(CONFIG.CANVAS_WIDTH, rawX));
       this.pointer.y = Math.max(0, Math.min(CONFIG.CANVAS_HEIGHT, rawY));
       this.pointer.active = true;
+    }
+
+    /**
+     * Sets normalized virtual joystick movement vector.
+     * @param {number} x
+     * @param {number} y
+     */
+    setVirtualMove(x, y) {
+      const len = Math.hypot(x, y);
+      if (len < 0.15) {
+        this.virtualMove.x = 0;
+        this.virtualMove.y = 0;
+        this.virtualMove.active = false;
+        return;
+      }
+      const clamped = Math.min(1, len);
+      this.virtualMove.x = (x / len) * clamped;
+      this.virtualMove.y = (y / len) * clamped;
+      this.virtualMove.active = true;
+    }
+
+    /**
+     * @param {boolean} active
+     */
+    setVirtualSprint(active) {
+      this.virtualSprint = Boolean(active);
+    }
+
+    /**
+     * Injects a single-frame action press (used by on-screen touch buttons).
+     * @param {string} code
+     */
+    triggerPress(code) {
+      this.justPressed.add(code);
     }
 
     _handlePointerLeave() {
@@ -124,6 +165,10 @@
       if (this.isDown('KeyA') || this.isDown('ArrowLeft')) x -= 1;
       if (this.isDown('KeyD') || this.isDown('ArrowRight')) x += 1;
 
+      if (x === 0 && y === 0 && this.virtualMove.active) {
+        return { x: this.virtualMove.x, y: this.virtualMove.y, active: true };
+      }
+
       const len = Math.hypot(x, y);
       if (len === 0) {
         return { x: 0, y: 0, active: false };
@@ -136,7 +181,7 @@
      * @returns {boolean}
      */
     isSprinting() {
-      return this.isDown('ShiftLeft') || this.isDown('ShiftRight');
+      return this.isDown('ShiftLeft') || this.isDown('ShiftRight') || this.virtualSprint;
     }
 
     /**
@@ -152,6 +197,10 @@
     reset() {
       this.keys.clear();
       this.justPressed.clear();
+      this.virtualMove.x = 0;
+      this.virtualMove.y = 0;
+      this.virtualMove.active = false;
+      this.virtualSprint = false;
     }
 
     /**
