@@ -114,7 +114,15 @@
     const iconAudioOff = document.getElementById('icon-audio-off');
     const pauseButton = document.getElementById('btn-pause');
     const resumeButton = document.getElementById('btn-resume');
-    const restartButton = document.getElementById('btn-restart');
+    const restartLevelButton = document.getElementById('btn-restart-level');
+    const pauseLevelsButton = document.getElementById('btn-pause-levels');
+    const mainMenuButton = document.getElementById('btn-main-menu');
+    const pauseLevelsDrawer = document.getElementById('pause-levels-drawer');
+    const pauseNavPills = document.querySelectorAll('[data-nav-level]');
+    const pauseConfirmBox = document.getElementById('pause-confirm');
+    const pauseConfirmText = document.getElementById('pause-confirm-text');
+    const confirmYesButton = document.getElementById('btn-confirm-yes');
+    const confirmNoButton = document.getElementById('btn-confirm-no');
     const nextLevelButton = document.getElementById('btn-next-level');
     const replayButton = document.getElementById('btn-replay');
     const completeMenuButton = document.getElementById('btn-complete-menu');
@@ -153,13 +161,33 @@
     }
 
     let isEntering = false;
+    let isTransitioning = false;
     let activePanelId = null;
     let isPuzzleOpen = false;
+    let pendingConfirmAction = null;
     let keypadCode = '';
     let completedLevel = 1;
     let settings = loadSettings();
     let progress = loadProgress();
     let activeRoomName = 'ABANDONED ENTRANCE';
+
+    const clearPauseSubmenus = () => {
+      pendingConfirmAction = null;
+      pauseConfirmBox?.classList.add('hidden');
+      pauseLevelsDrawer?.classList.add('hidden');
+      pauseLevelsButton?.setAttribute('aria-expanded', 'false');
+    };
+
+    const requestPauseAction = (promptText, actionFn) => {
+      if (!game.hasActiveProgress()) {
+        clearPauseSubmenus();
+        actionFn();
+        return;
+      }
+      pendingConfirmAction = actionFn;
+      if (pauseConfirmText) pauseConfirmText.textContent = promptText;
+      pauseConfirmBox?.classList.remove('hidden');
+    };
 
     const syncProgressPills = () => {
       levelPills.forEach((pill) => {
@@ -168,6 +196,11 @@
         pill.classList.toggle('is-cleared', cleared);
         const best = lvl ? progress.bestScores[lvl] : 0;
         pill.title = best ? `Best Score: ${best}` : 'Not cleared yet';
+      });
+      pauseNavPills.forEach((pill) => {
+        const lvl = pill.getAttribute('data-nav-level');
+        const cleared = Boolean(lvl && progress.cleared[lvl]);
+        pill.classList.toggle('is-cleared', cleared);
       });
     };
 
@@ -259,6 +292,18 @@
       if (mode !== GAME_STATES.PAUSED && isPuzzleOpen) {
         isPuzzleOpen = false;
         puzzleModal?.classList.add('hidden');
+      }
+
+      if (mode !== GAME_STATES.PAUSED) {
+        clearPauseSubmenus();
+      } else {
+        pauseNavPills.forEach((pill) => {
+          pill.classList.toggle('is-selected', Number(pill.getAttribute('data-nav-level')) === game.state.level);
+        });
+      }
+
+      if (mode === GAME_STATES.PLAYING && document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
       }
 
       titleScreen?.classList.toggle('hidden', mode !== GAME_STATES.TITLE);
@@ -520,10 +565,12 @@
     };
 
     const playSectorTransition = (level, onMidpoint) => {
+      if (isTransitioning) return;
       if (!levelTransitionEl) {
         onMidpoint();
         return;
       }
+      isTransitioning = true;
       if (transitionEyebrow) transitionEyebrow.textContent = `ENTERING SECTOR 0${level + 3}`;
       if (transitionTitle) transitionTitle.textContent = LEVEL_TITLES[level] || LEVEL_TITLES[1];
 
@@ -538,6 +585,7 @@
           levelTransitionEl.classList.remove('is-visible');
           window.setTimeout(() => {
             levelTransitionEl.classList.add('hidden');
+            isTransitioning = false;
           }, 320);
         }, 420);
       }, 260);
@@ -584,11 +632,54 @@
     });
     resumeButton?.addEventListener('click', () => {
       game.playUiSound();
+      clearPauseSubmenus();
       game.togglePause();
     });
-    restartButton?.addEventListener('click', () => {
+    restartLevelButton?.addEventListener('click', () => {
       game.playUiSound();
-      game.reset();
+      requestPauseAction(`Restart Level ${game.state.level} and reset current progress?`, () => {
+        playSectorTransition(game.state.level, () => game.replayLevel(game.state.level));
+      });
+    });
+    pauseLevelsButton?.addEventListener('click', () => {
+      game.playUiSound();
+      pauseConfirmBox?.classList.add('hidden');
+      pendingConfirmAction = null;
+      const willOpen = pauseLevelsDrawer?.classList.contains('hidden');
+      pauseLevelsDrawer?.classList.toggle('hidden');
+      pauseLevelsButton.setAttribute('aria-expanded', String(Boolean(willOpen)));
+    });
+    pauseNavPills.forEach((pill) => {
+      pill.addEventListener('click', () => {
+        game.playUiSound();
+        const targetLvl = Number(pill.getAttribute('data-nav-level'));
+        if (!targetLvl) return;
+        if (targetLvl === game.state.level) {
+          requestPauseAction(`Restart Level ${targetLvl}?`, () => {
+            playSectorTransition(targetLvl, () => game.navigateToLevel(targetLvl));
+          });
+        } else {
+          requestPauseAction(`Leave Level ${game.state.level} and jump to Level ${targetLvl}?`, () => {
+            playSectorTransition(targetLvl, () => game.navigateToLevel(targetLvl));
+          });
+        }
+      });
+    });
+    mainMenuButton?.addEventListener('click', () => {
+      game.playUiSound();
+      requestPauseAction('Return to Main Menu? Current level progress will be lost.', () => {
+        game.reset();
+      });
+    });
+    confirmYesButton?.addEventListener('click', () => {
+      game.playUiSound();
+      const action = pendingConfirmAction;
+      clearPauseSubmenus();
+      action?.();
+    });
+    confirmNoButton?.addEventListener('click', () => {
+      game.playUiSound();
+      clearPauseSubmenus();
     });
     nextLevelButton?.addEventListener('click', () => {
       game.playUiSound();
@@ -719,7 +810,20 @@
         }
 
         if (event.code === 'Escape' && activePanelId) {
+          event.stopPropagation();
+          event.preventDefault();
           closePanel();
+          return;
+        }
+
+        if (
+          event.code === 'Escape' &&
+          game.state.mode === GAME_STATES.PAUSED &&
+          (pendingConfirmAction || !pauseLevelsDrawer?.classList.contains('hidden'))
+        ) {
+          event.stopPropagation();
+          event.preventDefault();
+          clearPauseSubmenus();
           return;
         }
 

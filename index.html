@@ -341,7 +341,7 @@
               </div>
               <div class="credit-entry">
                 <span class="credit-role">BUILD VERSION</span>
-                <span class="credit-value">Phase 18 — Sound Integration</span>
+                <span class="credit-value">Phase 19 — Complete Edition</span>
               </div>
             </div>
           </div>
@@ -387,12 +387,37 @@
 
       <!-- Pause Overlay -->
       <section id="pause-screen" class="overlay hidden" aria-label="Pause Screen">
-        <div class="overlay-card">
+        <div class="overlay-card overlay-card--pause">
           <p class="eyebrow">SIMULATION SUSPENDED</p>
           <h2 class="overlay-title">PAUSED</h2>
-          <div class="actions">
+
+          <div class="pause-actions">
             <button id="btn-resume" class="btn-primary" type="button">Resume</button>
-            <button id="btn-restart" class="btn-secondary" type="button">Return to Title</button>
+            <button id="btn-restart-level" class="btn-secondary" type="button">Restart Level</button>
+            <button id="btn-pause-levels" class="btn-secondary" type="button" aria-expanded="false">Level Navigation</button>
+            <button id="btn-pause-settings" class="btn-secondary" type="button" data-panel="panel-settings">Settings</button>
+            <button id="btn-main-menu" class="btn-secondary btn-danger-outline" type="button">Main Menu</button>
+          </div>
+
+          <!-- Pause Level Navigation Drawer -->
+          <div id="pause-levels-drawer" class="pause-drawer hidden" aria-label="Jump to Level">
+            <p class="drawer-label">JUMP TO SECTOR</p>
+            <div class="pause-level-grid">
+              <button class="level-pill" type="button" data-nav-level="1">LVL 1 · ENTRANCE</button>
+              <button class="level-pill" type="button" data-nav-level="2">LVL 2 · CORRIDOR</button>
+              <button class="level-pill" type="button" data-nav-level="3">LVL 3 · MED WARD</button>
+              <button class="level-pill" type="button" data-nav-level="4">LVL 4 · BASEMENT</button>
+              <button class="level-pill level-pill--final" type="button" data-nav-level="5">LVL 5 · FINAL ESCAPE</button>
+            </div>
+          </div>
+
+          <!-- Safe Progress Confirmation Bar -->
+          <div id="pause-confirm" class="pause-confirm hidden" role="alert">
+            <p id="pause-confirm-text" class="confirm-text">Discard current sector progress?</p>
+            <div class="confirm-actions">
+              <button id="btn-confirm-yes" class="btn-danger-solid" type="button">Confirm</button>
+              <button id="btn-confirm-no" class="btn-secondary" type="button">Cancel</button>
+            </div>
           </div>
         </div>
       </section>

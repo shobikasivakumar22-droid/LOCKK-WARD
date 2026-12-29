@@ -24,6 +24,7 @@
       this.frameCount = 0;
       this.selectedLevel = 1;
       this.campaignScore = 0;
+      this.levelStartCampaignScore = 0;
       this.currentRoomName = 'ABANDONED ENTRANCE';
       this.settings = { ...CONFIG.DEFAULT_SETTINGS };
 
@@ -143,12 +144,13 @@
      * @param {number} [level]
      */
     start(level = this.selectedLevel) {
+      if (this.state.mode === GAME_STATES.TITLE) {
+        this.campaignScore = 0;
+        this.levelStartCampaignScore = 0;
+      }
       if (this.state.level !== level || this.state.mode !== GAME_STATES.TITLE) {
         this.selectedLevel = level;
         this.state = this._createInitialState(level);
-      }
-      if (this.state.mode === GAME_STATES.TITLE) {
-        this.campaignScore = 0;
       }
       this.state.mode = GAME_STATES.PLAYING;
       this.audio.unlock();
@@ -164,14 +166,47 @@
     }
 
     /**
-     * Restarts the active level immediately.
+     * Restarts the active level cleanly without double-counting campaign score.
      * @param {number} [level=this.state.level]
      */
     replayLevel(level = this.state.level) {
       this.input.reset();
+      if (level === this.state.level) {
+        this.campaignScore = this.levelStartCampaignScore;
+      } else {
+        this.levelStartCampaignScore = this.campaignScore;
+      }
       this.selectedLevel = level;
       this.state = this._createInitialState(level);
       this.start(level);
+    }
+
+    /**
+     * Jumps directly to a chosen sector level with a fresh campaign baseline.
+     * @param {number} level
+     */
+    navigateToLevel(level) {
+      this.input.reset();
+      this.campaignScore = 0;
+      this.levelStartCampaignScore = 0;
+      this.selectedLevel = level;
+      this.state = this._createInitialState(level);
+      this.start(level);
+    }
+
+    /**
+     * Returns true if the player has meaningful in-level progress worth confirming before discarding.
+     * @returns {boolean}
+     */
+    hasActiveProgress() {
+      const { playTime, player } = this.state;
+      return (
+        playTime > 3 ||
+        player.keysCollected.size > 0 ||
+        player.switchesActivated > 0 ||
+        player.hiddenCollected.size > 0 ||
+        player.inspectedIds.size > 0
+      );
     }
 
     togglePause() {
@@ -205,6 +240,7 @@
       this.input.reset();
       this.audio.setAmbientActive(false);
       this.campaignScore = 0;
+      this.levelStartCampaignScore = 0;
       this.state = this._createInitialState(this.selectedLevel);
       this.hooks.onStateChange?.(this.state.mode);
       this.hooks.onRoomChange?.(this.currentRoomName);
