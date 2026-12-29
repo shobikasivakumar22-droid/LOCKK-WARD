@@ -74,6 +74,7 @@
     let isEntering = false;
     let activePanelId = null;
     let settings = loadSettings();
+    let activeRoomName = 'MAIN CORRIDOR';
 
     const closePanel = () => {
       activePanelId = null;
@@ -108,12 +109,18 @@
       hud?.classList.toggle('hidden', mode === GAME_STATES.TITLE);
 
       if (hudStatus) {
-        hudStatus.textContent = mode === GAME_STATES.PAUSED ? 'PAUSED' : 'ONLINE';
+        hudStatus.textContent = mode === GAME_STATES.PAUSED ? 'PAUSED' : activeRoomName;
       }
     };
 
     const game = new Game(canvas, {
       onStateChange: syncUi,
+      onRoomChange: (roomName) => {
+        activeRoomName = roomName;
+        if (hudStatus && game.state.mode === GAME_STATES.PLAYING) {
+          hudStatus.textContent = roomName;
+        }
+      },
       onFpsUpdate: (fps) => {
         if (hudFps) {
           hudFps.textContent = `${fps} FPS`;

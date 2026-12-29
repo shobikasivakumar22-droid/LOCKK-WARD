@@ -74,7 +74,8 @@
       this._drawDarknessAndShadows(state, env);
       this._drawWalls(env.walls);
       this._drawDoors(env.doors, state.elapsedTime);
-      this._drawPlayerAnchor(state.player, state.aimTarget, state.elapsedTime);
+      this._drawPlayerFootsteps(state.player.footsteps);
+      this._drawPlayerSprite(state.player, state.elapsedTime);
       this._drawDustMotes(state.dustMotes);
       this._drawVignette();
     }
@@ -954,38 +955,152 @@
     }
 
     /**
-     * Renders the initialized subject anchor and orientation reticle.
-     * @param {{ x: number, y: number, radius: number }} player
-     * @param {{ x: number, y: number }} aimTarget
+     * Renders fading footstep dust puffs behind the walking player.
+     * @param {Array<{ x: number, y: number, radius: number, alpha: number }>} footsteps
+     */
+    _drawPlayerFootsteps(footsteps) {
+      if (!footsteps || footsteps.length === 0) return;
+      const { ctx } = this;
+
+      ctx.fillStyle = 'rgba(180, 224, 210, 0.45)';
+      for (const puff of footsteps) {
+        ctx.globalAlpha = Math.max(0, puff.alpha);
+        ctx.beginPath();
+        ctx.arc(puff.x, puff.y, puff.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    /**
+     * Renders the 2D top-down hospital survivor sprite with walking animation and flashlight.
+     * @param {object} player
      * @param {number} elapsedTime
      */
-    _drawPlayerAnchor(player, aimTarget, elapsedTime) {
+    _drawPlayerSprite(player, elapsedTime) {
       const { ctx } = this;
-      const angle = Math.atan2(aimTarget.y - player.y, aimTarget.x - player.x);
-      const ringRadius = player.radius + 7 + Math.sin(elapsedTime * 2.4) * 1.5;
+      const angle = player.facingAngle ?? 0;
+      const walk = player.walkCycle ?? 0;
+      const moving = Boolean(player.isMoving);
+
+      const stride = moving ? Math.sin(walk) * 7.5 : 0;
+      const armSwing = moving ? -Math.sin(walk) * 5.2 : 0;
+      const torsoSway = moving ? Math.sin(walk) * 0.09 : 0;
+      const breathe = moving ? Math.abs(Math.sin(walk)) * 0.04 : Math.sin(elapsedTime * 2.4) * 0.025;
 
       ctx.save();
       ctx.translate(player.x, player.y);
 
-      ctx.strokeStyle = 'rgba(0, 245, 184, 0.42)';
-      ctx.lineWidth = 1.5;
+      // Ground contact shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
       ctx.beginPath();
-      ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.ellipse(2, 4, 14, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
 
       ctx.rotate(angle);
-      ctx.fillStyle = CONFIG.PALETTE.PLAYER_MARKER;
+      ctx.scale(1 + breathe, 1 - breathe * 0.5);
+
+      // Animated boots / feet
+      const drawBoot = (xOffset, yOffset) => {
+        ctx.fillStyle = '#11191c';
+        ctx.strokeStyle = '#334a4d';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(xOffset, yOffset, 5.2, 3.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      };
+      drawBoot(stride, -5.8);
+      drawBoot(-stride, 5.8);
+
+      // Torso & arms group with subtle shoulder twist
+      ctx.save();
+      ctx.rotate(torsoSway);
+
+      // Left arm (swings opposite to left foot)
+      ctx.fillStyle = '#25615d';
+      ctx.strokeStyle = '#47a69e';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+      ctx.roundRect(-2 + armSwing, -13, 10, 4.5, 2.2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Left hand
+      ctx.fillStyle = '#d8c2b4';
+      ctx.beginPath();
+      ctx.arc(8 + armSwing, -10.8, 2.4, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = '#00f5b8';
+      // Right arm (extended forward holding tactical flashlight)
+      ctx.fillStyle = '#25615d';
+      ctx.strokeStyle = '#47a69e';
       ctx.beginPath();
-      ctx.moveTo(player.radius + 8, 0);
-      ctx.lineTo(player.radius - 2, -5);
-      ctx.lineTo(player.radius - 2, 5);
+      ctx.roundRect(1, 7.5, 12, 4.6, 2.2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Right hand
+      ctx.fillStyle = '#d8c2b4';
+      ctx.beginPath();
+      ctx.arc(12.5, 9.8, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tactical flashlight + glowing lens
+      ctx.fillStyle = '#222b30';
+      ctx.fillRect(11, 7.8, 8.5, 3.8);
+      ctx.fillStyle = '#a7f3d0';
+      ctx.fillRect(18.5, 8.1, 2, 3.2);
+
+      // Survival backpack with small medic patch
+      ctx.fillStyle = '#182428';
+      ctx.strokeStyle = '#385258';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.roundRect(-12, -7.5, 7, 15, 2.5);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#e11d48';
+      ctx.fillRect(-10.5, -2, 2.5, 4);
+
+      // Shoulders / clinical scrub coat
+      ctx.fillStyle = '#2d756f';
+      ctx.strokeStyle = '#5eead4';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(-1, 0, 7.8, 10.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Collar / ID badge accent
+      ctx.fillStyle = '#99f6e4';
+      ctx.fillRect(2, -3.5, 3, 7);
+
+      ctx.restore();
+
+      // Head & directional face/hair silhouette
+      ctx.fillStyle = '#d8c2b4';
+      ctx.beginPath();
+      ctx.arc(2.5, 0, 6.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hair / hood covering back & crown of head for crisp top-down orientation
+      ctx.fillStyle = '#171f24';
+      ctx.strokeStyle = '#476369';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0.5, 0, 6.7, Math.PI * 0.42, Math.PI * 1.58);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
+
+      // Subtle brow/rim highlight for clear silhouette in dark rooms
+      ctx.strokeStyle = 'rgba(0, 245, 184, 0.45)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(1.5, 0, 7.2, -0.75, 0.75);
+      ctx.stroke();
 
       ctx.restore();
     }

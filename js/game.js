@@ -1,6 +1,6 @@
 (() => {
   const LockedWard = (window.LockedWard = window.LockedWard || {});
-  const { CONFIG, GAME_STATES, InputHandler, Renderer, createHospitalEnvironment } = LockedWard;
+  const { CONFIG, GAME_STATES, InputHandler, Renderer, Player, createHospitalEnvironment } = LockedWard;
 
   /**
    * Core game controller managing initialization, state, loop timing, and rendering.
@@ -25,6 +25,7 @@
       this.lastTimestamp = 0;
       this.fpsAccumulator = 0;
       this.frameCount = 0;
+      this.currentRoomName = 'MAIN CORRIDOR';
       this.settings = { ...CONFIG.DEFAULT_SETTINGS };
 
       this.state = this._createInitialState();
@@ -48,11 +49,11 @@
         flashlightIntensity: this.settings.flashlightIntensity,
         environment,
         wardBounds,
-        player: {
+        player: new Player({
           x: 490,
           y: 362,
           radius: 13,
-        },
+        }),
         aimTarget: {
           x: 680,
           y: 260,
@@ -100,6 +101,7 @@
     start() {
       this.state.mode = GAME_STATES.PLAYING;
       this.hooks.onStateChange?.(this.state.mode);
+      this._syncCurrentRoom(true);
     }
 
     /**
@@ -132,8 +134,10 @@
      */
     reset() {
       this.input.reset();
+      this.currentRoomName = 'MAIN CORRIDOR';
       this.state = this._createInitialState();
       this.hooks.onStateChange?.(this.state.mode);
+      this.hooks.onRoomChange?.(this.currentRoomName);
     }
 
     /**
@@ -184,10 +188,19 @@
         this.state.lampIntensity = 0.94;
       }
 
-      // Aim flashlight/parallax toward pointer, or gently sweep when idle on title screen
+      if (this.state.mode === GAME_STATES.PLAYING) {
+        this.state.player.update(dt, this.input, this.state.aimTarget, this.state.environment);
+        this._syncCurrentRoom(false);
+      }
+
+      // Aim flashlight/parallax toward pointer, or follow player facing / title sweep when pointer is inactive
       if (this.input.pointer.active) {
         this.state.aimTarget.x = this.input.pointer.x;
         this.state.aimTarget.y = this.input.pointer.y;
+      } else if (this.state.mode === GAME_STATES.PLAYING) {
+        const angle = this.state.player.facingAngle;
+        this.state.aimTarget.x = this.state.player.x + Math.cos(angle) * 220;
+        this.state.aimTarget.y = this.state.player.y + Math.sin(angle) * 220;
       } else if (this.state.mode === GAME_STATES.TITLE) {
         const sweepAngle = Math.sin(this.state.elapsedTime * 0.6) * 0.7;
         this.state.aimTarget.x = this.state.player.x + Math.cos(sweepAngle) * 220;
@@ -195,6 +208,32 @@
       }
 
       this._updateDustMotes(dt);
+    }
+
+    /**
+     * Detects which hospital room contains the player and notifies the HUD when it changes.
+     * @param {boolean} force
+     */
+    _syncCurrentRoom(force) {
+      const { player, environment } = this.state;
+      let detected = this.currentRoomName;
+
+      for (const room of environment.rooms) {
+        if (
+          player.x >= room.x &&
+          player.x <= room.x + room.w &&
+          player.y >= room.y &&
+          player.y <= room.y + room.h
+        ) {
+          detected = room.name;
+          break;
+        }
+      }
+
+      if (force || detected !== this.currentRoomName) {
+        this.currentRoomName = detected;
+        this.hooks.onRoomChange?.(detected);
+      }
     }
 
     /**
