@@ -782,11 +782,826 @@
   }
 
   /**
+   * Builds Level 3 ("Medical Ward") environment data:
+   * unique medical suites, hidden objects, ordered switch puzzle, clues, and bio-lock keypad.
+   */
+  function createLevel3Environment() {
+    const outerBounds = { x: 48, y: 56, width: 1184, height: 616 };
+
+    const rooms = [
+      {
+        id: 'triage',
+        name: 'TRIAGE ADMISSIONS',
+        x: 48,
+        y: 268,
+        w: 222,
+        h: 186,
+        floorColor: '#0e2223',
+        tileAltColor: '#122b2c',
+        accentColor: '#2dd4bf',
+        stripeColor: 'rgba(45, 212, 191, 0.16)',
+      },
+      {
+        id: 'concourse',
+        name: 'MEDICAL CONCOURSE',
+        x: 270,
+        y: 268,
+        w: 962,
+        h: 186,
+        floorColor: '#101f24',
+        tileAltColor: '#14272d',
+        accentColor: '#38bdf8',
+        stripeColor: 'rgba(56, 189, 248, 0.18)',
+      },
+      {
+        id: 'pharmacy',
+        name: 'PHARMACY',
+        x: 48,
+        y: 56,
+        w: 372,
+        h: 212,
+        floorColor: '#0c221b',
+        tileAltColor: '#102b22',
+        accentColor: '#10b981',
+      },
+      {
+        id: 'radiology',
+        name: 'RADIOLOGY / MRI',
+        x: 420,
+        y: 56,
+        w: 400,
+        h: 212,
+        floorColor: '#0e1a2b',
+        tileAltColor: '#132238',
+        accentColor: '#38bdf8',
+      },
+      {
+        id: 'icu',
+        name: 'ICU ISOLATION',
+        x: 820,
+        y: 56,
+        w: 412,
+        h: 212,
+        floorColor: '#131829',
+        tileAltColor: '#181f36',
+        accentColor: '#a78bfa',
+      },
+      {
+        id: 'blood-bank',
+        name: 'BLOOD BANK',
+        x: 48,
+        y: 454,
+        w: 372,
+        h: 218,
+        floorColor: '#221118',
+        tileAltColor: '#2b151e',
+        accentColor: '#fb7185',
+      },
+      {
+        id: 'surgical-theater',
+        name: 'SURGICAL THEATER',
+        x: 420,
+        y: 454,
+        w: 400,
+        h: 218,
+        floorColor: '#102429',
+        tileAltColor: '#142d33',
+        accentColor: '#22d3ee',
+      },
+      {
+        id: 'quarantine-exit',
+        name: 'QUARANTINE EXIT',
+        x: 820,
+        y: 454,
+        w: 412,
+        h: 218,
+        floorColor: '#1a1521',
+        tileAltColor: '#211a2b',
+        accentColor: '#00f5b8',
+      },
+    ];
+
+    const t = 14;
+    const walls = [
+      // Outer perimeter
+      { x: 48 - t, y: 56 - t, w: 1184 + t * 2, h: t },
+      { x: 48 - t, y: 672, w: 1184 + t * 2, h: t },
+      { x: 48 - t, y: 56, w: t, h: 616 },
+      { x: 1232, y: 56, w: t, h: 616 },
+
+      // Triage / Concourse divider at x = 263 (doorway y: 324..400)
+      { x: 263, y: 268, w: t, h: 56 },
+      { x: 263, y: 400, w: t, h: 54 },
+
+      // Top room vertical dividers
+      { x: 413, y: 56, w: t, h: 212 },
+      { x: 813, y: 56, w: t, h: 212 },
+
+      // Bottom room vertical dividers
+      { x: 413, y: 454, w: t, h: 218 },
+      { x: 813, y: 454, w: t, h: 218 },
+
+      // North concourse wall (doorways: Pharmacy 200..274, Radiology 584..658, ICU 988..1062)
+      { x: 48, y: 261, w: 152, h: t },
+      { x: 274, y: 261, w: 310, h: t },
+      { x: 658, y: 261, w: 330, h: t },
+      { x: 1062, y: 261, w: 170, h: t },
+
+      // South concourse wall (doorways: Blood Bank 200..274, Surgical Theater 584..658, Quarantine Exit 988..1062)
+      { x: 48, y: 447, w: 152, h: t },
+      { x: 274, y: 447, w: 310, h: t },
+      { x: 658, y: 447, w: 330, h: t },
+      { x: 1062, y: 447, w: 170, h: t },
+    ];
+
+    const doors = [
+      { id: 'l3-door-triage', x: 265, y: 324, length: 76, orientation: 'v', state: 'open', angle: 1.05, color: '#1b4040', frameColor: '#2dd4bf' },
+      { id: 'l3-door-pharmacy', x: 200, y: 263, length: 74, orientation: 'h', state: 'open', angle: -1.1, color: '#184234', frameColor: '#10b981' },
+      { id: 'l3-door-radiology', x: 584, y: 263, length: 74, orientation: 'h', state: 'ajar', angle: -0.88, color: '#1d3659', frameColor: '#38bdf8' },
+      { id: 'l3-door-icu', x: 988, y: 263, length: 74, orientation: 'h', state: 'open', angle: -1.1, color: '#2b2d59', frameColor: '#a78bfa' },
+      { id: 'l3-door-blood', x: 200, y: 449, length: 74, orientation: 'h', state: 'ajar', angle: 0.88, color: '#4d1d2b', frameColor: '#fb7185' },
+      {
+        id: 'door-theater',
+        x: 584,
+        y: 449,
+        length: 74,
+        orientation: 'h',
+        state: 'locked',
+        requiredKey: 'power-switches-solved',
+        lockColor: '#fbbf24',
+        lockMessage: 'SURGICAL THEATER POWER OFFLINE — ACTIVATE SWITCHES (1.PHARMACY -> 2.RADIOLOGY -> 3.ICU)',
+        angle: 0,
+        color: '#1b3e47',
+        frameColor: '#fbbf24',
+      },
+      {
+        id: 'door-quarantine',
+        x: 988,
+        y: 449,
+        length: 74,
+        orientation: 'h',
+        state: 'locked',
+        requiredKey: 'bio-lock-solved',
+        lockColor: '#00f5b8',
+        lockMessage: 'QUARANTINE BIO-LOCK — SOLVE ANALYZER CONSOLE INSIDE SURGICAL THEATER',
+        angle: 0,
+        color: '#251c36',
+        frameColor: '#00f5b8',
+      },
+    ];
+
+    const props = [
+      // Triage Admissions
+      { type: 'desk', x: 74, y: 290, w: 96, h: 34, fill: '#183638', stroke: '#2dd4bf' },
+      { type: 'ecg-monitor', x: 186, y: 292, w: 30, h: 24, traceColor: '#2dd4bf' },
+      { type: 'waiting-row', x: 76, y: 404, count: 3, color: '#1b5452' },
+
+      // Pharmacy (NW)
+      { type: 'lab-bench', x: 74, y: 80, w: 168, h: 34, fill: '#133328', stroke: '#10b981', vials: ['#34d399', '#22d3ee', '#fbbf24', '#a78bfa'] },
+      { type: 'rack', x: 74, y: 164, w: 112, h: 36, fill: '#122e24', stroke: '#34d399', crates: ['#10b981', '#38bdf8', '#f59e0b'] },
+      { type: 'cabinet', x: 332, y: 78, w: 58, h: 98, fill: '#133026', stroke: '#34d399' },
+
+      // Radiology / MRI (N-Center)
+      { type: 'mri-scanner', x: 556, y: 118, w: 126, h: 78 },
+      { type: 'xray-lightbox', x: 444, y: 66, w: 86, h: 18 },
+      { type: 'desk', x: 718, y: 86, w: 68, h: 42, fill: '#172945', stroke: '#38bdf8' },
+
+      // ICU Isolation (NE)
+      { type: 'bed', x: 856, y: 86, w: 108, h: 50, sheetColor: '#2a3769', pillowColor: '#93c5fd' },
+      { type: 'ecg-monitor', x: 978, y: 92, w: 28, h: 24, traceColor: '#34d399' },
+      { type: 'bed', x: 856, y: 172, w: 108, h: 50, sheetColor: '#2a3769', pillowColor: '#93c5fd' },
+      { type: 'ecg-monitor', x: 978, y: 178, w: 28, h: 24, traceColor: '#fb7185' },
+      { type: 'iv-stand', x: 1026, y: 112, r: 10, bagColor: '#a78bfa' },
+      { type: 'cabinet', x: 1148, y: 80, w: 56, h: 116, fill: '#1f2342', stroke: '#a78bfa' },
+
+      // Medical Concourse props
+      { type: 'cart', x: 484, y: 312, w: 62, h: 32, fill: '#183640', stroke: '#38bdf8' },
+      { type: 'wheelchair', x: 858, y: 392, angle: 0.2, color: '#22d3ee' },
+      { type: 'extinguisher', x: 300, y: 284, r: 8 },
+      { type: 'extinguisher', x: 1198, y: 426, r: 8 },
+
+      // Blood Bank (SW)
+      { type: 'cryo-tank', x: 74, y: 484, w: 104, h: 52 },
+      { type: 'cryo-tank', x: 74, y: 586, w: 104, h: 52 },
+      { type: 'lab-bench', x: 256, y: 598, w: 130, h: 36, fill: '#381824', stroke: '#fb7185', vials: ['#fb7185', '#ef4444', '#38bdf8'] },
+
+      // Surgical Theater (S-Center)
+      { type: 'op-table', x: 566, y: 536, w: 120, h: 56, padColor: '#1d4954', lampHalo: '#22d3ee' },
+      { type: 'surgical-lamp', x: 626, y: 564, r: 34 },
+      { type: 'cabinet', x: 444, y: 484, w: 46, h: 110, fill: '#17333b', stroke: '#22d3ee' },
+
+      // Quarantine Exit (SE)
+      { type: 'hazard-pad', x: 1018, y: 530, w: 104, h: 104 },
+      { type: 'breaker', x: 1178, y: 488, w: 34, h: 86 },
+    ];
+
+    const decorations = [
+      { type: 'cross', x: 620, y: 360, size: 36 },
+      { type: 'cross', x: 158, y: 362, size: 26 },
+      { type: 'vent', x: 384, y: 332, w: 42, h: 24 },
+      { type: 'vent', x: 924, y: 332, w: 42, h: 24 },
+      { type: 'papers', x: 162, y: 326, count: 3 },
+      { type: 'papers', x: 716, y: 156, count: 3 },
+      { type: 'stain', x: 298, y: 526, rx: 30, ry: 18, color: 'rgba(148, 22, 46, 0.36)' },
+      { type: 'stain', x: 682, y: 618, rx: 34, ry: 20, color: 'rgba(18, 92, 98, 0.34)' },
+    ];
+
+    const windows = [
+      { x: 560, y: 44, w: 120, h: 12, dir: 'down' },
+      { x: 140, y: 670, w: 110, h: 12, dir: 'up' },
+    ];
+
+    const lights = [
+      { x: 154, y: 362, radius: 150, color: 'rgba(45, 212, 191, 0.22)', flicker: false },
+      { x: 210, y: 150, radius: 170, color: 'rgba(16, 185, 129, 0.22)', flicker: false },
+      { x: 620, y: 154, radius: 185, color: 'rgba(56, 189, 248, 0.24)', flicker: false },
+      { x: 1026, y: 154, radius: 175, color: 'rgba(167, 139, 250, 0.22)', flicker: true },
+      { x: 520, y: 360, radius: 195, color: 'rgba(56, 189, 248, 0.18)', flicker: false },
+      { x: 960, y: 360, radius: 195, color: 'rgba(45, 212, 191, 0.18)', flicker: true },
+      { x: 210, y: 560, radius: 170, color: 'rgba(251, 113, 133, 0.22)', flicker: false },
+      { x: 626, y: 564, radius: 195, color: 'rgba(34, 211, 238, 0.28)', flicker: false },
+      { x: 1070, y: 580, radius: 185, color: 'rgba(0, 245, 184, 0.26)', flicker: false },
+    ];
+
+    const emergencyLights = [
+      { x: 720, y: 360, radius: 190, color: '#38bdf8', speed: 1.8, phase: 0 },
+    ];
+
+    // Moderate hazmat patrol drones keeping the central medical concourse tense
+    const hazards = [
+      {
+        id: 'med-drone-1',
+        type: 'arc',
+        label: 'STERILIZER ARC',
+        x: 420,
+        y: 388,
+        radius: 13,
+        speed: 108,
+        damage: 25,
+        color: '#22d3ee',
+        waypointIndex: 1,
+        waypoints: [
+          { x: 350, y: 396 },
+          { x: 780, y: 396 },
+        ],
+      },
+      {
+        id: 'med-stalker-1',
+        type: 'stalker',
+        label: 'QUARANTINE STALKER',
+        x: 1120,
+        y: 320,
+        radius: 15,
+        speed: 105,
+        damage: 30,
+        color: '#fb7185',
+        waypointIndex: 1,
+        waypoints: [
+          { x: 820, y: 316 },
+          { x: 1164, y: 316 },
+          { x: 1164, y: 404 },
+          { x: 820, y: 404 },
+        ],
+      },
+    ];
+
+    // Ordered 3-Switch Bio-Power Puzzle
+    const switches = [
+      { id: 'switch-pharmacy', order: 1, label: 'RELAY 1 · PHARMACY', x: 288, y: 104, color: '#10b981', active: false },
+      { id: 'switch-radiology', order: 2, label: 'RELAY 2 · RADIOLOGY', x: 774, y: 192, color: '#fbbf24', active: false },
+      { id: 'switch-icu', order: 3, label: 'RELAY 3 · ICU', x: 1088, y: 102, color: '#a78bfa', active: false },
+    ];
+
+    // 3 Hidden Medical Objects revealed by flashlight / proximity
+    const hiddenObjects = [
+      { id: 'hidden-vial', name: 'ANTIVIRAL VIAL', room: 'PHARMACY', x: 94, y: 222, color: '#10b981', collected: false },
+      { id: 'hidden-badge', name: 'SURGEON BADGE', room: 'ICU ISOLATION', x: 1184, y: 224, color: '#a78bfa', collected: false },
+      { id: 'hidden-plasma', name: 'CRYO PLASMA', room: 'BLOOD BANK', x: 192, y: 560, color: '#fb7185', collected: false },
+    ];
+
+    // Clues & interactive medical objects + Bio-Analyzer Puzzle Console
+    const interactables = [
+      {
+        id: 'l3-clue-triage',
+        type: 'note',
+        label: 'POWER RESTART PROTOCOL',
+        x: 132,
+        y: 336,
+        color: '#2dd4bf',
+        inspected: false,
+        clueDigit: null,
+        message: 'PROTOCOL: Flip Bio-Relays in order: 1) PHARMACY -> 2) RADIOLOGY -> 3) ICU to power Surgical Theater.',
+      },
+      {
+        id: 'l3-clue-pharmacy',
+        type: 'note',
+        label: 'DISPENSARY CODE SHEET',
+        x: 282,
+        y: 196,
+        color: '#10b981',
+        inspected: false,
+        clueDigit: 'DIGIT 1 (PHARMACY): 4',
+        message: 'RX LOG: Bio-Lock First Digit = 4. Antiviral Vial was dropped behind the Pharmacy racks.',
+      },
+      {
+        id: 'l3-clue-radiology',
+        type: 'terminal',
+        label: 'X-RAY CODE LIGHTBOX',
+        x: 486,
+        y: 106,
+        color: '#38bdf8',
+        inspected: false,
+        clueDigit: 'DIGIT 2 (RADIOLOGY): 0',
+        message: 'MRI FILM #02: Bio-Lock Second Digit = 0. Flip Relay 2 after Pharmacy.',
+      },
+      {
+        id: 'l3-clue-blood',
+        type: 'note',
+        label: 'PATHOLOGY SPECIMEN LOG',
+        x: 318,
+        y: 554,
+        color: '#fb7185',
+        inspected: false,
+        clueDigit: 'DIGIT 3 (BLOOD BANK): 9',
+        message: 'SPECIMEN #09: Bio-Lock Third Digit = 9. Cryo Plasma stored beside the Blood Bank cryo tanks.',
+      },
+      {
+        id: 'l3-medkit-blood',
+        type: 'medkit',
+        label: 'BLOOD BANK MEDKIT',
+        x: 214,
+        y: 626,
+        color: '#84cc16',
+        inspected: false,
+        clueDigit: null,
+        message: 'MEDICAL KIT APPLIED: +45 Health & full sprint stamina restored.',
+      },
+      {
+        id: 'l3-puzzle-console',
+        type: 'puzzle-console',
+        label: 'QUARANTINE BIO-ANALYZER',
+        x: 752,
+        y: 560,
+        color: '#22d3ee',
+        inspected: false,
+        clueDigit: null,
+        message: 'BIO-ANALYZER READY: Enter 3-digit Quarantine Override Code (409) with all 3 samples.',
+      },
+    ];
+
+    const exitZone = {
+      x: 1070,
+      y: 582,
+      radius: 38,
+      label: 'QUARANTINE BIO-LIFT',
+      requiredKey: 'bio-lock-solved',
+    };
+
+    return {
+      level: 3,
+      levelName: 'LEVEL 3: MEDICAL WARD',
+      darknessAlpha: 0.78,
+      spawn: { x: 116, y: 362 },
+      outerBounds,
+      rooms,
+      walls,
+      doors,
+      props,
+      decorations,
+      windows,
+      lights,
+      emergencyLights,
+      hazards,
+      keys: [],
+      switches,
+      hiddenObjects,
+      puzzleCode: '409',
+      puzzleSolved: false,
+      switchesSolved: false,
+      interactables,
+      exitZone,
+    };
+  }
+
+  /**
+   * Builds Level 4 ("Power Basement") environment data:
+   * generator room, electrical breakers, glowing conduits, shock grids, and timed meltdown escape.
+   */
+  function createLevel4Environment() {
+    const outerBounds = { x: 48, y: 56, width: 1184, height: 616 };
+
+    const rooms = [
+      {
+        id: 'basement-entry',
+        name: 'BASEMENT DESCENT',
+        x: 48,
+        y: 268,
+        w: 228,
+        h: 186,
+        floorColor: '#121a1e',
+        tileAltColor: '#162026',
+        accentColor: '#38bdf8',
+      },
+      {
+        id: 'turbine-tunnel',
+        name: 'TURBINE TUNNEL',
+        x: 276,
+        y: 268,
+        w: 644,
+        h: 186,
+        floorColor: '#10181f',
+        tileAltColor: '#141f28',
+        accentColor: '#fbbf24',
+        stripeColor: 'rgba(251, 191, 36, 0.16)',
+      },
+      {
+        id: 'coolant-pumps',
+        name: 'COOLANT PUMPS',
+        x: 48,
+        y: 56,
+        w: 412,
+        h: 212,
+        floorColor: '#0c1c26',
+        tileAltColor: '#102430',
+        accentColor: '#22d3ee',
+      },
+      {
+        id: 'transformer-bay',
+        name: 'TRANSFORMER BAY',
+        x: 460,
+        y: 56,
+        w: 460,
+        h: 212,
+        floorColor: '#1c1810',
+        tileAltColor: '#241e14',
+        accentColor: '#f59e0b',
+      },
+      {
+        id: 'fuse-vault',
+        name: 'FUSE VAULT',
+        x: 48,
+        y: 454,
+        w: 412,
+        h: 218,
+        floorColor: '#1a1510',
+        tileAltColor: '#221b14',
+        accentColor: '#f97316',
+      },
+      {
+        id: 'generator-room',
+        name: 'GENERATOR ROOM',
+        x: 460,
+        y: 454,
+        w: 460,
+        h: 218,
+        floorColor: '#121c18',
+        tileAltColor: '#17241f',
+        accentColor: '#00f5b8',
+      },
+      {
+        id: 'powered-exit',
+        name: 'POWERED EXIT LIFT',
+        x: 920,
+        y: 56,
+        w: 312,
+        h: 616,
+        floorColor: '#16111c',
+        tileAltColor: '#1d1624',
+        accentColor: '#ef4444',
+      },
+    ];
+
+    const t = 14;
+    const walls = [
+      // Outer perimeter
+      { x: 48 - t, y: 56 - t, w: 1184 + t * 2, h: t },
+      { x: 48 - t, y: 672, w: 1184 + t * 2, h: t },
+      { x: 48 - t, y: 56, w: t, h: 616 },
+      { x: 1232, y: 56, w: t, h: 616 },
+
+      // Basement Entry / Turbine Tunnel divider at x = 269 (doorway y: 324..400)
+      { x: 269, y: 268, w: t, h: 56 },
+      { x: 269, y: 400, w: t, h: 54 },
+
+      // Top & bottom room dividers at x = 453
+      { x: 453, y: 56, w: t, h: 212 },
+      { x: 453, y: 454, w: t, h: 218 },
+
+      // East Wing divider at x = 913 (doorway y: 324..400)
+      { x: 913, y: 56, w: t, h: 268 },
+      { x: 913, y: 400, w: t, h: 272 },
+
+      // North tunnel wall (doorways: Coolant 204..278, Transformer 640..714)
+      { x: 48, y: 261, w: 156, h: t },
+      { x: 278, y: 261, w: 362, h: t },
+      { x: 714, y: 261, w: 199, h: t },
+
+      // South tunnel wall (doorways: Fuse Vault 204..278, Generator Room 640..714)
+      { x: 48, y: 447, w: 156, h: t },
+      { x: 278, y: 447, w: 362, h: t },
+      { x: 714, y: 447, w: 199, h: t },
+
+      // Industrial concrete pillars inside Turbine Tunnel
+      { x: 444, y: 342, w: 38, h: 38 },
+      { x: 696, y: 342, w: 38, h: 38 },
+
+      // East Wing interior electrical baffle creating S-turn to Powered Exit Lift
+      { x: 927, y: 224, w: 186, h: t },
+      { x: 1030, y: 448, w: 202, h: t },
+    ];
+
+    const doors = [
+      { id: 'l4-door-entry', x: 271, y: 324, length: 76, orientation: 'v', state: 'open', angle: 1.05, color: '#1b3540', frameColor: '#38bdf8' },
+      { id: 'l4-door-coolant', x: 204, y: 263, length: 74, orientation: 'h', state: 'ajar', angle: -0.88, color: '#183f4d', frameColor: '#22d3ee' },
+      { id: 'l4-door-transformer', x: 640, y: 263, length: 74, orientation: 'h', state: 'open', angle: -1.1, color: '#45341b', frameColor: '#f59e0b' },
+      { id: 'l4-door-fuse', x: 204, y: 449, length: 74, orientation: 'h', state: 'ajar', angle: 0.88, color: '#472d18', frameColor: '#f97316' },
+      { id: 'l4-door-generator', x: 640, y: 449, length: 74, orientation: 'h', state: 'open', angle: 1.1, color: '#184234', frameColor: '#00f5b8' },
+      {
+        id: 'door-basement-exit',
+        x: 915,
+        y: 324,
+        length: 76,
+        orientation: 'v',
+        state: 'locked',
+        requiredKey: 'generator-powered',
+        lockColor: '#fbbf24',
+        lockMessage: 'BLAST DOOR UNPOWERED — ACTIVATE 3 BREAKERS + FUSE & IGNITE GENERATOR',
+        angle: 0,
+        color: '#3d1c24',
+        frameColor: '#fbbf24',
+      },
+    ];
+
+    const props = [
+      // Basement Descent
+      { type: 'rack', x: 68, y: 286, w: 96, h: 36, fill: '#1c2830', stroke: '#38bdf8', crates: ['#38bdf8', '#fbbf24'] },
+      { type: 'cart', x: 162, y: 404, w: 66, h: 32, fill: '#2c2720', stroke: '#94a3b8' },
+
+      // Coolant Pumps (NW)
+      { type: 'coolant-tank', x: 76, y: 84, w: 92, h: 48 },
+      { type: 'coolant-tank', x: 76, y: 158, w: 92, h: 48 },
+      { type: 'breaker', x: 392, y: 84, w: 36, h: 86 },
+
+      // Transformer Bay (N-Center)
+      { type: 'transformer', x: 500, y: 92, w: 64, h: 64 },
+      { type: 'transformer', x: 778, y: 92, w: 64, h: 64 },
+      { type: 'rack', x: 598, y: 78, w: 128, h: 36, fill: '#2b2316', stroke: '#f59e0b', crates: ['#fbbf24', '#ef4444'] },
+
+      // Fuse Vault (SW)
+      { type: 'rack', x: 78, y: 486, w: 112, h: 40, fill: '#2b2116', stroke: '#f97316', crates: ['#f97316', '#fbbf24', '#38bdf8'] },
+      { type: 'rack', x: 78, y: 598, w: 146, h: 40, fill: '#2b2116', stroke: '#f97316', crates: ['#ef4444', '#f97316'] },
+      { type: 'table', x: 298, y: 534, w: 96, h: 44, fill: '#292018', stroke: '#8c6b3b' },
+
+      // Generator Room (S-Center)
+      { type: 'generator', x: 616, y: 536, w: 140, h: 78 },
+      { type: 'breaker', x: 486, y: 530, w: 38, h: 92 },
+      { type: 'extinguisher', x: 882, y: 478, r: 8 },
+
+      // East Powered Exit Wing
+      { type: 'transformer', x: 960, y: 98, w: 58, h: 58 },
+      { type: 'rack', x: 1146, y: 98, w: 56, h: 98, fill: '#261c2e', stroke: '#a78bfa', crates: ['#a78bfa', '#38bdf8'] },
+      { type: 'hazard-pad', x: 1054, y: 526, w: 104, h: 104 },
+    ];
+
+    const decorations = [
+      { type: 'vent', x: 344, y: 348, w: 44, h: 24 },
+      { type: 'vent', x: 564, y: 300, w: 44, h: 24 },
+      { type: 'vent', x: 808, y: 382, w: 44, h: 24 },
+      { type: 'stain', x: 242, y: 174, rx: 32, ry: 20, color: 'rgba(20, 82, 98, 0.36)' },
+      { type: 'stain', x: 794, y: 592, rx: 38, ry: 20, color: 'rgba(130, 32, 22, 0.34)' },
+      { type: 'papers', x: 320, y: 492, count: 3 },
+      { type: 'cross', x: 158, y: 360, size: 26 },
+    ];
+
+    const windows = [];
+
+    const lights = [
+      { x: 142, y: 362, radius: 140, color: 'rgba(56, 189, 248, 0.18)', flicker: true },
+      { x: 256, y: 154, radius: 165, color: 'rgba(34, 211, 238, 0.2)', flicker: false },
+      { x: 686, y: 154, radius: 175, color: 'rgba(245, 158, 11, 0.22)', flicker: true },
+      { x: 256, y: 560, radius: 160, color: 'rgba(249, 115, 22, 0.2)', flicker: false },
+      { x: 686, y: 575, radius: 210, color: 'rgba(0, 245, 184, 0.24)', flicker: false },
+      { x: 1106, y: 578, radius: 190, color: 'rgba(239, 68, 68, 0.28)', flicker: true },
+    ];
+
+    const emergencyLights = [
+      { x: 576, y: 360, radius: 220, color: '#f59e0b', speed: 2.3, phase: 0.4 },
+      { x: 1080, y: 340, radius: 220, color: '#ef4444', speed: -2.9, phase: 1.5 },
+    ];
+
+    // Floor power conduits linking switches & generator to the Powered Exit Lift
+    const conduits = [
+      {
+        switchId: 'switch-coolant',
+        color: '#22d3ee',
+        points: [
+          { x: 312, y: 132 },
+          { x: 312, y: 320 },
+          { x: 686, y: 320 },
+          { x: 686, y: 536 },
+        ],
+      },
+      {
+        switchId: 'switch-transformer',
+        color: '#fbbf24',
+        points: [
+          { x: 680, y: 196 },
+          { x: 680, y: 360 },
+          { x: 686, y: 536 },
+        ],
+      },
+      {
+        switchId: 'switch-fuse',
+        color: '#f97316',
+        points: [
+          { x: 344, y: 616 },
+          { x: 344, y: 404 },
+          { x: 686, y: 404 },
+          { x: 686, y: 536 },
+        ],
+      },
+      {
+        requiresPower: true,
+        color: '#00f5b8',
+        points: [
+          { x: 756, y: 575 },
+          { x: 836, y: 575 },
+          { x: 836, y: 362 },
+          { x: 1106, y: 362 },
+          { x: 1106, y: 526 },
+        ],
+      },
+    ];
+
+    // Cycling floor shock grids (telegraph amber, then fire live electric arcs)
+    const shockZones = [
+      { x: 526, y: 310, w: 68, h: 48, period: 3.4, phase: 0.0, damage: 20 },
+      { x: 960, y: 266, w: 72, h: 52, period: 3.0, phase: 1.1, damage: 22 },
+      { x: 954, y: 474, w: 68, h: 58, period: 2.8, phase: 2.0, damage: 22 },
+    ];
+
+    // Moving electrical hazards
+    const hazards = [
+      {
+        id: 'l4-arc-coolant',
+        type: 'arc',
+        label: 'COOLANT ARC',
+        x: 240,
+        y: 120,
+        radius: 13,
+        speed: 116,
+        damage: 25,
+        color: '#22d3ee',
+        waypointIndex: 1,
+        waypoints: [
+          { x: 208, y: 92 },
+          { x: 208, y: 222 },
+          { x: 344, y: 222 },
+          { x: 344, y: 92 },
+        ],
+      },
+      {
+        id: 'l4-arc-transformer',
+        type: 'arc',
+        label: 'HIGH-VOLTAGE ARC',
+        x: 640,
+        y: 162,
+        radius: 14,
+        speed: 138,
+        damage: 25,
+        color: '#fbbf24',
+        waypointIndex: 1,
+        waypoints: [
+          { x: 500, y: 196 },
+          { x: 860, y: 196 },
+        ],
+      },
+      {
+        id: 'l4-stalker-tunnel',
+        type: 'stalker',
+        label: 'BLACKOUT STALKER',
+        x: 780,
+        y: 300,
+        radius: 15,
+        speed: 128,
+        damage: 32,
+        color: '#ff2a55',
+        waypointIndex: 2,
+        waypoints: [
+          { x: 334, y: 298 },
+          { x: 860, y: 298 },
+          { x: 860, y: 416 },
+          { x: 334, y: 416 },
+        ],
+      },
+      {
+        id: 'l4-arc-exit',
+        type: 'arc',
+        label: 'SURGE ARC',
+        x: 1140,
+        y: 340,
+        radius: 14,
+        speed: 142,
+        damage: 28,
+        color: '#ef4444',
+        waypointIndex: 1,
+        waypoints: [
+          { x: 1168, y: 256 },
+          { x: 1168, y: 416 },
+        ],
+      },
+    ];
+
+    // 3 Electrical Breaker Switches (any order)
+    const switches = [
+      { id: 'switch-coolant', order: 1, anyOrder: true, label: 'BREAKER A · COOLANT', x: 312, y: 132, color: '#22d3ee', active: false },
+      { id: 'switch-transformer', order: 2, anyOrder: true, label: 'BREAKER B · TRANSFORMER', x: 680, y: 196, color: '#fbbf24', active: false },
+      { id: 'switch-fuse', order: 3, anyOrder: true, label: 'BREAKER C · AUXILIARY', x: 344, y: 616, color: '#f97316', active: false },
+    ];
+
+    // Collectible Power Fuse Core inside Fuse Vault
+    const keys = [
+      { id: 'key-fuse', name: 'POWER FUSE CORE', room: 'FUSE VAULT', x: 242, y: 544, color: '#fbbf24', collected: false },
+    ];
+
+    const interactables = [
+      {
+        id: 'l4-memo-entry',
+        type: 'note',
+        label: 'BASEMENT POWER MEMO',
+        x: 158,
+        y: 308,
+        color: '#38bdf8',
+        inspected: false,
+        message: 'ENGINEER LOG: Flip all 3 Breakers + grab the Fuse Core (SW), then ignite the Generator (S-Center) and run East!',
+      },
+      {
+        id: 'l4-medkit-fuse',
+        type: 'medkit',
+        label: 'EMERGENCY MEDKIT',
+        x: 416,
+        y: 626,
+        color: '#84cc16',
+        inspected: false,
+        message: 'MEDKIT APPLIED: +45 Health & full sprint stamina restored.',
+      },
+      {
+        id: 'l4-generator-console',
+        type: 'generator-console',
+        label: 'MAIN GENERATOR IGNITION',
+        x: 564,
+        y: 576,
+        color: '#00f5b8',
+        inspected: false,
+        message: 'MAIN GENERATOR ONLINE — 45s OVERLOAD! REACH THE EAST EXIT LIFT!',
+      },
+    ];
+
+    const exitZone = {
+      x: 1106,
+      y: 578,
+      radius: 38,
+      label: 'POWERED EXIT LIFT',
+      requiredKey: 'generator-powered',
+    };
+
+    return {
+      level: 4,
+      levelName: 'LEVEL 4: POWER BASEMENT',
+      darknessAlpha: 0.9,
+      spawn: { x: 116, y: 362 },
+      outerBounds,
+      rooms,
+      walls,
+      doors,
+      props,
+      decorations,
+      windows,
+      lights,
+      emergencyLights,
+      conduits,
+      shockZones,
+      hazards,
+      keys,
+      switches,
+      hiddenObjects: [],
+      powerRestored: false,
+      overloadDuration: 45,
+      overloadTimer: null,
+      interactables,
+      exitZone,
+    };
+  }
+
+  /**
    * Dispatches environment builder by level number.
    * @param {number} [level=1]
    */
   function createHospitalEnvironment(level = 1) {
-    return level === 2 ? createLevel2Environment() : createLevel1Environment();
+    if (level === 2) return createLevel2Environment();
+    if (level === 3) return createLevel3Environment();
+    if (level === 4) return createLevel4Environment();
+    return createLevel1Environment();
   }
 
   LockedWard.createHospitalEnvironment = createHospitalEnvironment;

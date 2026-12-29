@@ -93,7 +93,11 @@
      * @param {number} level
      */
     setSelectedLevel(level) {
-      this.selectedLevel = level === 2 ? 2 : 1;
+      if (level === 4) this.selectedLevel = 4;
+      else if (level === 3) this.selectedLevel = 3;
+      else if (level === 2) this.selectedLevel = 2;
+      else this.selectedLevel = 1;
+
       if (this.state.mode === GAME_STATES.TITLE) {
         this.state = this._createInitialState(this.selectedLevel);
       }
@@ -200,17 +204,39 @@
           this.input,
           this.state.aimTarget,
           this.state.environment,
-          this.collision
+          this.collision,
+          this.state.elapsedTime
         );
+
+        if (this.state.environment.powerRestored && this.state.environment.overloadTimer !== null) {
+          this.state.environment.overloadTimer = Math.max(0, this.state.environment.overloadTimer - dt);
+        }
+
         this._syncCurrentRoom(false);
         this.hooks.onStaminaUpdate?.(this.state.player.stamina, this.state.player.exhausted);
         this.hooks.onHealthUpdate?.(this.state.player.health);
         this._emitProgress();
         this.input.endFrame();
 
-        if (this.state.player.isDead) {
+        if (this.state.player.pendingPuzzleOpen) {
+          this.state.player.pendingPuzzleOpen = false;
+          this.input.reset();
+          this.hooks.onPuzzleOpen?.({
+            hiddenCollected: this.state.player.hiddenCollected,
+            interactables: this.state.environment.interactables,
+            solved: this.state.environment.puzzleSolved,
+          });
+        }
+
+        const timedOut =
+          this.state.environment.powerRestored &&
+          this.state.environment.overloadTimer !== null &&
+          this.state.environment.overloadTimer <= 0;
+
+        if (this.state.player.isDead || timedOut) {
           this.state.mode = GAME_STATES.GAME_OVER;
           this.input.reset();
+          this.hooks.onGameOver?.(timedOut ? 'timeout' : 'damage');
           this.hooks.onStateChange?.(this.state.mode);
         } else if (this.state.player.levelCompleted) {
           this.state.mode = GAME_STATES.LEVEL_COMPLETE;
@@ -242,6 +268,46 @@
       }
 
       this._updateDustMotes(dt);
+    }
+
+    /**
+     * Evaluates an entered 3-digit override code for Level 3's Bio-Analyzer puzzle.
+     * @param {string} code
+     * @returns {{ ok: boolean, reason: string }}
+     */
+    submitPuzzleCode(code) {
+      const { player, environment } = this.state;
+      if (environment.level !== 3) {
+        return { ok: false, reason: 'NO ACTIVE BIO-LOCK' };
+      }
+
+      if (player.hiddenCollected.size < environment.hiddenObjects.length) {
+        return {
+          ok: false,
+          reason: `MISSING HIDDEN SAMPLES (${player.hiddenCollected.size}/${environment.hiddenObjects.length})`,
+        };
+      }
+
+      if (code !== environment.puzzleCode) {
+        return { ok: false, reason: 'INVALID OVERRIDE CODE — CHECK CLUES' };
+      }
+
+      environment.puzzleSolved = true;
+      player.keysCollected.add('bio-lock-solved');
+      const consoleItem = environment.interactables.find((i) => i.type === 'puzzle-console');
+      if (consoleItem) consoleItem.inspected = true;
+
+      const quarantineDoor = environment.doors.find((d) => d.id === 'door-quarantine');
+      if (quarantineDoor && quarantineDoor.state === 'locked') {
+        quarantineDoor.state = 'open';
+        quarantineDoor.openAngle = 0.95;
+        quarantineDoor.angle = quarantineDoor.openAngle;
+        player.doorsUnlocked += 1;
+      }
+
+      player._showToast('QUARANTINE EXIT UNLOCKED — PROCEED TO BIO-LIFT!', 4.2);
+      this._emitProgress();
+      return { ok: true, reason: 'QUARANTINE OVERRIDE ACCEPTED' };
     }
 
     _updateHazards(dt) {
@@ -290,6 +356,68 @@
 
     _emitProgress() {
       const { level, player, environment } = this.state;
+
+      if (level === 4) {
+        const hasFuse = player.keysCollected.has('key-fuse');
+        const breakersDone = player.switchesActivated >= environment.switches.length;
+        const powered = environment.powerRestored;
+
+        let objective = 'Activate all 3 Electrical Breakers and collect the Power Fuse Core (Fuse Vault SW).';
+        if (breakersDone && hasFuse && !powered) {
+          objective = 'Head to the Generator Room (S-Center) and ignite the Main Generator!';
+        } else if (powered) {
+          objective = 'OVERLOAD ACTIVE! Race East through the shock grids to the Powered Exit Lift!';
+        }
+
+        const tutorial = powered
+          ? 'TIMED ESCAPE: Watch floor shock grids (amber = charging, cyan = live)!'
+          : 'TIP: Breakers can be flipped in any order. Dodge patrolling electrical arcs.';
+
+        this.hooks.onProgressUpdate?.({
+          level,
+          objective,
+          tutorial,
+          timer: powered ? environment.overloadTimer : null,
+          keys: [
+            { label: `BREAKERS ${player.switchesActivated}/3`, collected: breakersDone, variant: 'cyan' },
+            { label: 'FUSE CORE', collected: hasFuse, variant: 'gold' },
+            { label: 'POWER', collected: powered, variant: 'crimson' },
+          ],
+          toast: player.toastTimer > 0 ? player.toastMessage : '',
+        });
+        return;
+      }
+
+      if (level === 3) {
+        const switchesDone = environment.switchesSolved;
+        const hiddenCount = player.hiddenCollected.size;
+        const totalHidden = environment.hiddenObjects.length;
+        const puzzleSolved = environment.puzzleSolved;
+
+        let objective = 'Activate Bio-Relays in order (1.Pharmacy -> 2.Radiology -> 3.ICU) to unlock Surgical Theater.';
+        if (switchesDone && hiddenCount < totalHidden) {
+          objective = `Find all 3 hidden samples with your flashlight (${hiddenCount}/${totalHidden}) and inspect code clues.`;
+        } else if (switchesDone && !puzzleSolved) {
+          objective = 'Access the Quarantine Bio-Analyzer in Surgical Theater and enter the 3-digit code.';
+        } else if (puzzleSolved) {
+          objective = 'Enter Quarantine Exit (SE) and step onto the Bio-Lift to complete Level 3!';
+        }
+
+        const tutorial = 'TIP: Sweep your flashlight into dark corners to spot hidden samples & code clues.';
+
+        this.hooks.onProgressUpdate?.({
+          level,
+          objective,
+          tutorial,
+          keys: [
+            { label: `RELAYS ${player.switchesActivated}/3`, collected: switchesDone, variant: 'gold' },
+            { label: `SAMPLES ${hiddenCount}/3`, collected: hiddenCount === totalHidden, variant: 'cyan' },
+            { label: 'BIO-LOCK', collected: puzzleSolved, variant: 'crimson' },
+          ],
+          toast: player.toastTimer > 0 ? player.toastMessage : '',
+        });
+        return;
+      }
 
       if (level === 2) {
         const hasSurge = player.keysCollected.has('key-surge');

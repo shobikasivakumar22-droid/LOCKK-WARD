@@ -12,6 +12,11 @@
     'rack',
     'cooler',
     'breaker',
+    'mri-scanner',
+    'cryo-tank',
+    'generator',
+    'transformer',
+    'coolant-tank',
   ]);
 
   const SOLID_CIRCLE_PROPS = new Map([

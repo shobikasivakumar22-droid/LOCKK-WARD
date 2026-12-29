@@ -22,6 +22,7 @@
           <span id="hud-status" class="hud-status">ABANDONED ENTRANCE</span>
         </div>
         <div class="hud-right">
+          <span id="hud-timer" class="hud-timer hidden" title="Overload Countdown">00:45</span>
           <div class="hud-keys" aria-label="Collected Keys">
             <span id="key-badge-1" class="key-badge key-badge--cyan">LAB CARD</span>
             <span id="key-badge-2" class="key-badge key-badge--gold">EXIT KEY</span>
@@ -86,7 +87,9 @@
           <nav class="main-menu" aria-label="Main Menu">
             <div class="level-selector" role="group" aria-label="Select Level">
               <button class="level-pill is-selected" type="button" data-level="1">LVL 1 · ENTRANCE</button>
-              <button class="level-pill" type="button" data-level="2">LVL 2 · DARK CORRIDOR</button>
+              <button class="level-pill" type="button" data-level="2">LVL 2 · CORRIDOR</button>
+              <button class="level-pill" type="button" data-level="3">LVL 3 · MED WARD</button>
+              <button class="level-pill" type="button" data-level="4">LVL 4 · BASEMENT</button>
             </div>
 
             <button id="btn-play" class="menu-btn menu-btn--primary" type="button">
@@ -226,6 +229,47 @@
         </div>
       </div>
 
+      <!-- Level 3 Bio-Analyzer Interactive Keypad Modal -->
+      <div id="puzzle-modal" class="menu-modal hidden" role="dialog" aria-modal="true" aria-labelledby="puzzle-modal-title">
+        <div class="menu-panel puzzle-panel">
+          <div class="menu-panel-header">
+            <div>
+              <p class="eyebrow">SURGICAL THEATER // BIO-ANALYZER</p>
+              <h2 id="puzzle-modal-title" class="panel-title">QUARANTINE OVERRIDE</h2>
+            </div>
+            <button id="btn-close-puzzle" class="btn-close" type="button" aria-label="Close puzzle">&times;</button>
+          </div>
+
+          <div class="puzzle-samples">
+            <span id="puzzle-sample-vial" class="sample-chip">ANTIVIRAL VIAL</span>
+            <span id="puzzle-sample-badge" class="sample-chip">SURGEON BADGE</span>
+            <span id="puzzle-sample-plasma" class="sample-chip">CRYO PLASMA</span>
+          </div>
+
+          <div id="puzzle-clues-log" class="puzzle-clues"></div>
+
+          <div class="keypad-display-wrap">
+            <div id="keypad-display" class="keypad-display">_ _ _</div>
+            <p id="keypad-status" class="keypad-status">ENTER 3-DIGIT MEDICAL OVERRIDE CODE</p>
+          </div>
+
+          <div class="keypad-grid" aria-label="Medical Override Keypad">
+            <button class="keypad-btn" type="button" data-digit="1">1</button>
+            <button class="keypad-btn" type="button" data-digit="2">2</button>
+            <button class="keypad-btn" type="button" data-digit="3">3</button>
+            <button class="keypad-btn" type="button" data-digit="4">4</button>
+            <button class="keypad-btn" type="button" data-digit="5">5</button>
+            <button class="keypad-btn" type="button" data-digit="6">6</button>
+            <button class="keypad-btn" type="button" data-digit="7">7</button>
+            <button class="keypad-btn" type="button" data-digit="8">8</button>
+            <button class="keypad-btn" type="button" data-digit="9">9</button>
+            <button id="btn-keypad-clear" class="keypad-btn keypad-btn--action" type="button">CLR</button>
+            <button class="keypad-btn" type="button" data-digit="0">0</button>
+            <button id="btn-keypad-submit" class="keypad-btn keypad-btn--submit" type="button">OK</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Pause Overlay -->
       <section id="pause-screen" class="overlay hidden" aria-label="Pause Screen">
         <div class="overlay-card">
@@ -275,9 +319,9 @@
       <!-- Game Over Screen -->
       <section id="game-over-screen" class="overlay hidden" aria-label="Game Over">
         <div class="overlay-card overlay-card--danger">
-          <p class="eyebrow">VITAL SIGNS LOST // FLATLINE</p>
-          <h2 class="overlay-title">CAUGHT IN THE DARK</h2>
-          <p class="complete-subtitle">
+          <p id="gameover-eyebrow" class="eyebrow">VITAL SIGNS LOST // FLATLINE</p>
+          <h2 id="gameover-title" class="overlay-title">CAUGHT IN THE DARK</h2>
+          <p id="gameover-subtitle" class="complete-subtitle">
             The corridors claimed another survivor. Time your movements around patrolling stalkers and voltage arcs.
           </p>
           <div class="actions">

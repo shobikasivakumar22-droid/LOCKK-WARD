@@ -43,6 +43,7 @@
     const hud = document.getElementById('hud');
     const hudLevelTag = document.getElementById('hud-level-tag');
     const hudStatus = document.getElementById('hud-status');
+    const hudTimer = document.getElementById('hud-timer');
     const hudFps = document.getElementById('hud-fps');
     const hudHealthFill = document.getElementById('hud-health-fill');
     const hudStaminaFill = document.getElementById('hud-stamina-fill');
@@ -64,6 +65,9 @@
     const completeEyebrow = document.getElementById('complete-eyebrow');
     const completeTitle = document.getElementById('complete-title');
     const completeSubtitle = document.getElementById('complete-subtitle');
+    const gameOverEyebrow = document.getElementById('gameover-eyebrow');
+    const gameOverTitle = document.getElementById('gameover-title');
+    const gameOverSubtitle = document.getElementById('gameover-subtitle');
     const statTime = document.getElementById('stat-time');
     const statKeys = document.getElementById('stat-keys');
     const statDoors = document.getElementById('stat-doors');
@@ -87,6 +91,19 @@
     const panelButtons = document.querySelectorAll('[data-panel]');
     const panelBodies = document.querySelectorAll('.panel-body');
 
+    // Level 3 Bio-Analyzer Puzzle Modal
+    const puzzleModal = document.getElementById('puzzle-modal');
+    const closePuzzleButton = document.getElementById('btn-close-puzzle');
+    const puzzleSampleVial = document.getElementById('puzzle-sample-vial');
+    const puzzleSampleBadge = document.getElementById('puzzle-sample-badge');
+    const puzzleSamplePlasma = document.getElementById('puzzle-sample-plasma');
+    const puzzleCluesLog = document.getElementById('puzzle-clues-log');
+    const keypadDisplay = document.getElementById('keypad-display');
+    const keypadStatus = document.getElementById('keypad-status');
+    const keypadDigitButtons = document.querySelectorAll('[data-digit]');
+    const keypadClearButton = document.getElementById('btn-keypad-clear');
+    const keypadSubmitButton = document.getElementById('btn-keypad-submit');
+
     const scanlinesToggle = document.getElementById('setting-scanlines');
     const flickerToggle = document.getElementById('setting-flicker');
     const flashlightSlider = document.getElementById('setting-flashlight');
@@ -101,8 +118,59 @@
 
     let isEntering = false;
     let activePanelId = null;
+    let isPuzzleOpen = false;
+    let keypadCode = '';
+    let completedLevel = 1;
     let settings = loadSettings();
     let activeRoomName = 'ABANDONED ENTRANCE';
+
+    const renderKeypadDisplay = () => {
+      if (!keypadDisplay) return;
+      const chars = [keypadCode[0] || '_', keypadCode[1] || '_', keypadCode[2] || '_'];
+      keypadDisplay.textContent = chars.join(' ');
+    };
+
+    const closePuzzleModal = () => {
+      if (!isPuzzleOpen) return;
+      isPuzzleOpen = false;
+      puzzleModal?.classList.add('hidden');
+      if (game.state.mode === GAME_STATES.PAUSED) {
+        game.togglePause();
+      }
+    };
+
+    const openPuzzleModal = ({ hiddenCollected, interactables, solved }) => {
+      if (isPuzzleOpen) return;
+      isPuzzleOpen = true;
+      keypadCode = '';
+      renderKeypadDisplay();
+
+      puzzleSampleVial?.classList.toggle('is-ready', hiddenCollected.has('hidden-vial'));
+      puzzleSampleBadge?.classList.toggle('is-ready', hiddenCollected.has('hidden-badge'));
+      puzzleSamplePlasma?.classList.toggle('is-ready', hiddenCollected.has('hidden-plasma'));
+
+      if (puzzleCluesLog) {
+        const discovered = interactables
+          .filter((item) => item.clueDigit && item.inspected)
+          .map((item) => item.clueDigit);
+        puzzleCluesLog.textContent =
+          discovered.length > 0
+            ? `DISCOVERED CLUES: ${discovered.join(' · ')}`
+            : 'NO CODE CLUES INSPECTED YET — CHECK PHARMACY, RADIOLOGY & BLOOD BANK.';
+      }
+
+      if (keypadStatus) {
+        keypadStatus.classList.remove('is-error');
+        keypadStatus.textContent = solved
+          ? 'QUARANTINE OVERRIDE ALREADY UNLOCKED'
+          : 'ENTER 3-DIGIT MEDICAL OVERRIDE CODE';
+      }
+
+      if (game.state.mode === GAME_STATES.PLAYING) {
+        game.togglePause();
+      }
+      puzzleModal?.classList.remove('hidden');
+    };
 
     const closePanel = () => {
       activePanelId = null;
@@ -132,8 +200,13 @@
         closePanel();
       }
 
+      if (mode !== GAME_STATES.PAUSED && isPuzzleOpen) {
+        isPuzzleOpen = false;
+        puzzleModal?.classList.add('hidden');
+      }
+
       titleScreen?.classList.toggle('hidden', mode !== GAME_STATES.TITLE);
-      pauseScreen?.classList.toggle('hidden', mode !== GAME_STATES.PAUSED);
+      pauseScreen?.classList.toggle('hidden', mode !== GAME_STATES.PAUSED || isPuzzleOpen);
       completeScreen?.classList.toggle('hidden', mode !== GAME_STATES.LEVEL_COMPLETE);
       gameOverScreen?.classList.toggle('hidden', mode !== GAME_STATES.GAME_OVER);
 
@@ -143,6 +216,7 @@
 
       if (mode !== GAME_STATES.PLAYING) {
         hudToast?.classList.add('hidden');
+        hudTimer?.classList.add('hidden');
       }
 
       if (hudStatus) {
@@ -176,9 +250,18 @@
         hudStaminaFill.style.width = `${Math.round(stamina)}%`;
         hudStaminaFill.classList.toggle('is-exhausted', exhausted);
       },
-      onProgressUpdate: ({ objective, tutorial, keys, toast }) => {
+      onProgressUpdate: ({ objective, tutorial, timer, keys, toast }) => {
         if (hudObjective) hudObjective.textContent = objective;
         if (hudTutorial) hudTutorial.textContent = tutorial;
+
+        if (hudTimer) {
+          const hasTimer = typeof timer === 'number';
+          hudTimer.classList.toggle('hidden', !hasTimer);
+          if (hasTimer) {
+            hudTimer.textContent = formatTime(Math.ceil(timer));
+            hudTimer.classList.toggle('is-critical', timer <= 15);
+          }
+        }
 
         keyBadges.forEach((badge, idx) => {
           if (!badge) return;
@@ -198,22 +281,72 @@
           if (toast) hudToast.textContent = toast;
         }
       },
+      onPuzzleOpen: openPuzzleModal,
+      onGameOver: (reason) => {
+        const isTimeout = reason === 'timeout';
+        if (gameOverEyebrow) {
+          gameOverEyebrow.textContent = isTimeout
+            ? 'BASEMENT OVERLOAD // TIMER EXPIRED'
+            : 'VITAL SIGNS LOST // FLATLINE';
+        }
+        if (gameOverTitle) {
+          gameOverTitle.textContent = isTimeout ? 'CORE MELTDOWN' : 'CAUGHT IN THE DARK';
+        }
+        if (gameOverSubtitle) {
+          gameOverSubtitle.textContent = isTimeout
+            ? 'The backup turbine overloaded before you reached the Powered Exit Lift. Sprint east immediately after ignition!'
+            : 'The corridors claimed another survivor. Time your movements around patrolling stalkers and voltage arcs.';
+        }
+      },
       onLevelComplete: (summary) => {
+        completedLevel = summary.level;
+        const isLevel4 = summary.level === 4;
+        const isLevel3 = summary.level === 3;
         const isLevel2 = summary.level === 2;
+
         if (completeEyebrow) {
-          completeEyebrow.textContent = isLevel2 ? 'SECTOR 05 // LEVEL 2 CLEARED' : 'SECTOR 04 // LEVEL 1 CLEARED';
+          completeEyebrow.textContent = isLevel4
+            ? 'ALL SECTORS CLEARED // ESCAPE COMPLETE'
+            : isLevel3
+              ? 'SECTOR 06 // LEVEL 3 CLEARED'
+              : isLevel2
+                ? 'SECTOR 05 // LEVEL 2 CLEARED'
+                : 'SECTOR 04 // LEVEL 1 CLEARED';
         }
         if (completeTitle) {
-          completeTitle.textContent = isLevel2 ? 'DARK CORRIDOR SURVIVED' : 'ABANDONED ENTRANCE ESCAPED';
+          completeTitle.textContent = isLevel4
+            ? 'POWER BASEMENT CONQUERED'
+            : isLevel3
+              ? 'MEDICAL WARD ESCAPED'
+              : isLevel2
+                ? 'DARK CORRIDOR SURVIVED'
+                : 'ABANDONED ENTRANCE ESCAPED';
         }
         if (completeSubtitle) {
-          completeSubtitle.textContent = isLevel2
-            ? 'You outmaneuvered the stalkers and high-voltage arcs to reach the Evacuation Stairwell.'
-            : 'You bypassed the emergency lockdown and reached the Exit Airlock extraction lift.';
+          completeSubtitle.textContent = isLevel4
+            ? 'You restored backup power, outran the turbine overload, and escaped St. Jude Psychiatric Annex!'
+            : isLevel3
+              ? 'You restored the medical relays, recovered all hidden samples, and unlocked the Quarantine Bio-Lift!'
+              : isLevel2
+                ? 'You outmaneuvered the stalkers and high-voltage arcs to reach the Evacuation Stairwell.'
+                : 'You bypassed the emergency lockdown and reached the Exit Airlock extraction lift.';
         }
-        nextLevelButton?.classList.toggle('hidden', isLevel2);
+
+        if (nextLevelButton) {
+          nextLevelButton.classList.toggle('hidden', isLevel4);
+          nextLevelButton.textContent = isLevel3
+            ? 'Next: Level 4'
+            : isLevel2
+              ? 'Next: Level 3'
+              : 'Next: Level 2';
+        }
+
         if (statTime) statTime.textContent = formatTime(summary.playTime);
-        if (statKeys) statKeys.textContent = `${summary.keysFound} / ${summary.totalKeys}`;
+        if (statKeys) {
+          statKeys.textContent = isLevel3
+            ? `${game.state.player.hiddenCollected.size} / ${game.state.environment.hiddenObjects.length}`
+            : `${summary.keysFound} / ${summary.totalKeys}`;
+        }
         if (statDoors) statDoors.textContent = String(summary.doorsUnlocked);
         if (statClues) statClues.textContent = `${summary.cluesInspected} / ${summary.totalClues}`;
       },
@@ -261,6 +394,20 @@
       }, 360);
     };
 
+    const submitKeypad = () => {
+      const result = game.submitPuzzleCode(keypadCode);
+      if (result.ok) {
+        closePuzzleModal();
+      } else {
+        keypadCode = '';
+        renderKeypadDisplay();
+        if (keypadStatus) {
+          keypadStatus.classList.add('is-error');
+          keypadStatus.textContent = result.reason;
+        }
+      }
+    };
+
     levelPills.forEach((pill) => {
       pill.addEventListener('click', () => {
         const level = Number(pill.getAttribute('data-level'));
@@ -273,11 +420,33 @@
     pauseButton?.addEventListener('click', () => game.togglePause());
     resumeButton?.addEventListener('click', () => game.togglePause());
     restartButton?.addEventListener('click', () => game.reset());
-    nextLevelButton?.addEventListener('click', () => game.replayLevel(2));
+    nextLevelButton?.addEventListener('click', () => game.replayLevel(completedLevel + 1));
     replayButton?.addEventListener('click', () => game.replayLevel());
     completeMenuButton?.addEventListener('click', () => game.reset());
     retryButton?.addEventListener('click', () => game.replayLevel());
     gameOverMenuButton?.addEventListener('click', () => game.reset());
+
+    // Keypad puzzle modal events
+    closePuzzleButton?.addEventListener('click', closePuzzleModal);
+    puzzleModal?.addEventListener('click', (event) => {
+      if (event.target === puzzleModal) closePuzzleModal();
+    });
+
+    keypadDigitButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const digit = btn.getAttribute('data-digit');
+        if (!digit || keypadCode.length >= 3) return;
+        keypadCode += digit;
+        renderKeypadDisplay();
+      });
+    });
+
+    keypadClearButton?.addEventListener('click', () => {
+      keypadCode = '';
+      renderKeypadDisplay();
+    });
+
+    keypadSubmitButton?.addEventListener('click', submitKeypad);
 
     panelButtons.forEach((button) => {
       button.addEventListener('click', () => {
@@ -321,23 +490,45 @@
       applySettings({ ...CONFIG.DEFAULT_SETTINGS });
     });
 
-    window.addEventListener('keydown', (event) => {
-      if (event.code === 'Escape' && activePanelId) {
-        closePanel();
-        return;
-      }
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if (isPuzzleOpen) {
+          if (event.code === 'Escape') {
+            event.stopPropagation();
+            event.preventDefault();
+            closePuzzleModal();
+          } else if (/^Digit\d$/.test(event.code) && keypadCode.length < 3) {
+            keypadCode += event.code.slice(-1);
+            renderKeypadDisplay();
+          } else if (event.code === 'Backspace') {
+            keypadCode = keypadCode.slice(0, -1);
+            renderKeypadDisplay();
+          } else if (event.code === 'Enter') {
+            event.preventDefault();
+            submitKeypad();
+          }
+          return;
+        }
 
-      if (
-        event.code === 'Enter' &&
-        !event.repeat &&
-        !activePanelId &&
-        game.state.mode === GAME_STATES.TITLE &&
-        !(document.activeElement instanceof HTMLButtonElement && document.activeElement.hasAttribute('data-panel'))
-      ) {
-        event.preventDefault();
-        enterWard();
-      }
-    });
+        if (event.code === 'Escape' && activePanelId) {
+          closePanel();
+          return;
+        }
+
+        if (
+          event.code === 'Enter' &&
+          !event.repeat &&
+          !activePanelId &&
+          game.state.mode === GAME_STATES.TITLE &&
+          !(document.activeElement instanceof HTMLButtonElement && document.activeElement.hasAttribute('data-panel'))
+        ) {
+          event.preventDefault();
+          enterWard();
+        }
+      },
+      { capture: true }
+    );
 
     applySettings(settings);
     game.init();

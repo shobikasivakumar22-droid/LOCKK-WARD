@@ -68,10 +68,14 @@
 
       this._drawRooms(env.rooms);
       this._drawDecorations(env.decorations);
+      this._drawConduits(env.conduits, env.switches, env.powerRestored, state.elapsedTime);
+      this._drawShockZones(env.shockZones, state.elapsedTime);
       this._drawExitZone(env.exitZone, state.player.keysCollected, state.elapsedTime);
       this._drawWindowMoonlight(env.windows);
       this._drawProps(env.props, state.elapsedTime);
       this._drawInteractables(env.interactables, state.elapsedTime);
+      this._drawSwitches(env.switches, state.elapsedTime);
+      this._drawHiddenObjects(env.hiddenObjects, state.player, state.aimTarget, state.elapsedTime);
       this._drawKeys(env.keys, state.elapsedTime);
       this._drawAmbientLights(env.lights, state.elapsedTime, state.flickerEnabled);
       this._drawEmergencyLights(env.emergencyLights, state.elapsedTime);
@@ -451,6 +455,170 @@
             ctx.stroke();
             break;
           }
+
+          case 'mri-scanner': {
+            // Sliding patient bed + cylindrical MRI gantry ring
+            ctx.fillStyle = '#182b47';
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.fillRect(prop.x + 8, prop.y + 18, prop.w - 16, prop.h - 36);
+            ctx.strokeRect(prop.x + 8, prop.y + 18, prop.w - 16, prop.h - 36);
+
+            ctx.fillStyle = '#1f365c';
+            ctx.fillRect(prop.x + 30, prop.y, 58, prop.h);
+            ctx.strokeRect(prop.x + 30, prop.y, 58, prop.h);
+
+            const mriPulse = 0.5 + 0.5 * Math.sin(elapsedTime * 3.5);
+            ctx.strokeStyle = `rgba(56, 189, 248, ${0.45 + 0.45 * mriPulse})`;
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(prop.x + 59, prop.y + prop.h * 0.5, 22, 0, Math.PI * 2);
+            ctx.stroke();
+            break;
+          }
+
+          case 'xray-lightbox': {
+            ctx.fillStyle = '#0f2438';
+            ctx.strokeStyle = '#7dd3fc';
+            ctx.lineWidth = 1.5;
+            ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+            ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+            // Glowing film panels
+            ctx.fillStyle = 'rgba(125, 211, 252, 0.72)';
+            ctx.fillRect(prop.x + 8, prop.y + 4, 30, prop.h - 8);
+            ctx.fillRect(prop.x + 46, prop.y + 4, 30, prop.h - 8);
+            break;
+          }
+
+          case 'ecg-monitor': {
+            ctx.fillStyle = '#121d24';
+            ctx.strokeStyle = prop.traceColor;
+            ctx.lineWidth = 1.5;
+            ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+            ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+
+            // Animated ECG heartbeat pulse trace
+            const midY = prop.y + prop.h * 0.5;
+            const spike = Math.sin(elapsedTime * 6 + prop.x) > 0.72 ? -5 : 0;
+            ctx.strokeStyle = prop.traceColor;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(prop.x + 4, midY);
+            ctx.lineTo(prop.x + 10, midY);
+            ctx.lineTo(prop.x + 14, midY + spike);
+            ctx.lineTo(prop.x + 18, midY - spike * 0.6);
+            ctx.lineTo(prop.x + prop.w - 4, midY);
+            ctx.stroke();
+            break;
+          }
+
+          case 'cryo-tank': {
+            ctx.fillStyle = '#241422';
+            ctx.strokeStyle = '#fb7185';
+            ctx.lineWidth = 2;
+            ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+            ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+            // Glowing blood/plasma canisters
+            for (let i = 0; i < 4; i++) {
+              ctx.fillStyle = i % 2 === 0 ? '#fb7185' : '#38bdf8';
+              ctx.beginPath();
+              ctx.arc(prop.x + 18 + i * 22, prop.y + prop.h * 0.5, 6, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            break;
+          }
+
+          case 'surgical-lamp': {
+            const halo = ctx.createRadialGradient(prop.x, prop.y, 4, prop.x, prop.y, prop.r * 2);
+            halo.addColorStop(0, 'rgba(165, 243, 252, 0.28)');
+            halo.addColorStop(1, 'rgba(34, 211, 238, 0)');
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(prop.x, prop.y, prop.r * 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(103, 232, 249, 0.65)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(prop.x, prop.y, prop.r, 0, Math.PI * 2);
+            ctx.stroke();
+            break;
+          }
+
+          case 'coolant-tank': {
+            ctx.fillStyle = '#112936';
+            ctx.strokeStyle = '#22d3ee';
+            ctx.lineWidth = 2;
+            ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+            ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+
+            // Pressurized glowing coolant pipes
+            ctx.fillStyle = 'rgba(34, 211, 238, 0.55)';
+            ctx.fillRect(prop.x + 10, prop.y + 8, prop.w - 20, 10);
+            ctx.fillRect(prop.x + 10, prop.y + prop.h - 18, prop.w - 20, 10);
+            break;
+          }
+
+          case 'transformer': {
+            ctx.fillStyle = '#292014';
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 2;
+            ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+            ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+
+            const cx = prop.x + prop.w * 0.5;
+            const cy = prop.y + prop.h * 0.5;
+            const coilPulse = 0.55 + 0.45 * Math.sin(elapsedTime * 5 + prop.x);
+            ctx.strokeStyle = `rgba(251, 191, 36, ${coilPulse})`;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 16, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = '#fef3c7';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+          }
+
+          case 'generator': {
+            ctx.fillStyle = '#162421';
+            ctx.strokeStyle = '#00f5b8';
+            ctx.lineWidth = 2.5;
+            ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+            ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+
+            const gx = prop.x + prop.w * 0.5;
+            const gy = prop.y + prop.h * 0.5;
+            const spin = elapsedTime * 4.5;
+
+            // Turbine rotor ring & spinning blades
+            ctx.strokeStyle = 'rgba(0, 245, 184, 0.55)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(gx, gy, 26, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.save();
+            ctx.translate(gx, gy);
+            ctx.rotate(spin);
+            ctx.strokeStyle = '#6ee7b7';
+            ctx.lineWidth = 3;
+            for (let b = 0; b < 4; b++) {
+              const a = (b * Math.PI) / 2;
+              ctx.beginPath();
+              ctx.moveTo(0, 0);
+              ctx.lineTo(Math.cos(a) * 20, Math.sin(a) * 20);
+              ctx.stroke();
+            }
+            ctx.restore();
+
+            ctx.fillStyle = '#00f5b8';
+            ctx.beginPath();
+            ctx.arc(gx, gy, 7, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+          }
         }
       }
     }
@@ -609,7 +777,7 @@
 
       const { CANVAS_WIDTH, CANVAS_HEIGHT } = CONFIG;
       const { player, aimTarget } = state;
-      const darknessAlpha = env.darknessAlpha ?? 0.72;
+      const darknessAlpha = env.powerRestored ? 0.46 : (env.darknessAlpha ?? 0.72);
 
       lctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
       lctx.globalCompositeOperation = 'source-over';
@@ -793,6 +961,91 @@
       }
     }
 
+    _drawConduits(conduits, switches, powerRestored, elapsedTime) {
+      if (!conduits || conduits.length === 0) return;
+      const { ctx } = this;
+
+      for (const conduit of conduits) {
+        let powered = Boolean(powerRestored);
+        if (conduit.switchId && switches) {
+          const sw = switches.find((s) => s.id === conduit.switchId);
+          powered = Boolean(sw && sw.active);
+        } else if (conduit.requiresPower) {
+          powered = Boolean(powerRestored);
+        }
+
+        ctx.save();
+        ctx.beginPath();
+        conduit.points.forEach((pt, idx) => {
+          if (idx === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+
+        ctx.lineWidth = powered ? 4 : 3;
+        ctx.strokeStyle = powered ? conduit.color : 'rgba(100, 116, 139, 0.25)';
+        ctx.globalAlpha = powered ? 0.65 : 1;
+        ctx.stroke();
+
+        if (powered) {
+          ctx.setLineDash([10, 12]);
+          ctx.lineDashOffset = -elapsedTime * 68;
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#ffffff';
+          ctx.globalAlpha = 0.85;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    _drawShockZones(shockZones, elapsedTime) {
+      if (!shockZones || shockZones.length === 0) return;
+      const { ctx } = this;
+
+      for (const zone of shockZones) {
+        const cycle = ((elapsedTime + zone.phase) % zone.period) / zone.period;
+        const isCharging = cycle >= 0.45 && cycle < 0.68;
+        const isLive = cycle >= 0.68;
+
+        ctx.save();
+        ctx.fillStyle = isLive
+          ? 'rgba(56, 189, 248, 0.26)'
+          : isCharging
+            ? 'rgba(251, 191, 36, 0.18)'
+            : 'rgba(15, 23, 30, 0.65)';
+        ctx.strokeStyle = isLive ? '#38bdf8' : isCharging ? '#fbbf24' : 'rgba(100, 116, 139, 0.4)';
+        ctx.lineWidth = isLive ? 2 : 1.5;
+        ctx.fillRect(zone.x, zone.y, zone.w, zone.h);
+        ctx.strokeRect(zone.x, zone.y, zone.w, zone.h);
+
+        // Metal floor grate bars
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+        ctx.lineWidth = 1;
+        for (let gx = zone.x + 10; gx < zone.x + zone.w; gx += 12) {
+          ctx.beginPath();
+          ctx.moveTo(gx, zone.y + 4);
+          ctx.lineTo(gx, zone.y + zone.h - 4);
+          ctx.stroke();
+        }
+
+        if (isLive) {
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          const midY = zone.y + zone.h * 0.5;
+          ctx.moveTo(zone.x + 4, midY);
+          for (let sx = zone.x + 14; sx < zone.x + zone.w - 4; sx += 12) {
+            const jitter = Math.sin(elapsedTime * 42 + sx) * 9;
+            ctx.lineTo(sx, midY + jitter);
+          }
+          ctx.lineTo(zone.x + zone.w - 4, midY);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+    }
+
     _drawKeys(keys, elapsedTime) {
       const { ctx } = this;
 
@@ -878,7 +1131,99 @@
           ctx.fillStyle = '#ecfccb';
           ctx.fillRect(-1.5, -4, 3, 8);
           ctx.fillRect(-4, -1.5, 8, 3);
+        } else if (item.type === 'puzzle-console' || item.type === 'generator-console') {
+          ctx.fillStyle = '#12262e';
+          ctx.strokeStyle = item.color || '#22d3ee';
+          ctx.lineWidth = 2;
+          ctx.fillRect(-10, -8, 20, 16);
+          ctx.strokeRect(-10, -8, 20, 16);
+          ctx.fillStyle = item.inspected ? '#00f5b8' : '#fbbf24';
+          ctx.fillRect(-6, -4, 12, 8);
         }
+
+        ctx.restore();
+      }
+    }
+
+    _drawSwitches(switches, elapsedTime) {
+      if (!switches || switches.length === 0) return;
+      const { ctx } = this;
+
+      for (const sw of switches) {
+        const pulse = 0.65 + 0.35 * Math.sin(elapsedTime * 4 + sw.order);
+        const ledColor = sw.active ? '#00f5b8' : sw.color;
+
+        ctx.save();
+        ctx.translate(sw.x, sw.y);
+
+        ctx.fillStyle = '#141e22';
+        ctx.strokeStyle = ledColor;
+        ctx.lineWidth = 2;
+        ctx.fillRect(-10, -10, 20, 20);
+        ctx.strokeRect(-10, -10, 20, 20);
+
+        ctx.fillStyle = ledColor;
+        ctx.globalAlpha = sw.active ? 1 : pulse;
+        ctx.beginPath();
+        ctx.arc(0, 0, sw.active ? 5.5 : 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = '#e6f4ee';
+        ctx.font = 'bold 9px "Courier New", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`S${sw.order}`, 0, -14);
+
+        ctx.restore();
+      }
+    }
+
+    _drawHiddenObjects(hiddenObjects, player, aimTarget, elapsedTime) {
+      if (!hiddenObjects || hiddenObjects.length === 0) return;
+      const { ctx } = this;
+      const aimAngle = Math.atan2(aimTarget.y - player.y, aimTarget.x - player.x);
+
+      for (const obj of hiddenObjects) {
+        if (obj.collected) continue;
+
+        const dx = obj.x - player.x;
+        const dy = obj.y - player.y;
+        const dist = Math.hypot(dx, dy);
+        const objAngle = Math.atan2(dy, dx);
+        let angleDiff = Math.abs(((objAngle - aimAngle + Math.PI) % (Math.PI * 2)) - Math.PI);
+        if (angleDiff > Math.PI) angleDiff = Math.PI * 2 - angleDiff;
+
+        const illuminated = dist < 115 || (dist < 380 && angleDiff < 0.36);
+        const visibility = illuminated ? 1 : 0.24 + 0.1 * Math.sin(elapsedTime * 3 + obj.x);
+
+        ctx.save();
+        ctx.translate(obj.x, obj.y);
+        ctx.globalAlpha = visibility;
+
+        if (illuminated) {
+          const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, 22);
+          halo.addColorStop(0, obj.color);
+          halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(0, 0, 22, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.strokeStyle = obj.color;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = obj.color;
+        ctx.beginPath();
+        ctx.moveTo(0, -6);
+        ctx.lineTo(5, 0);
+        ctx.lineTo(0, 6);
+        ctx.lineTo(-5, 0);
+        ctx.closePath();
+        ctx.fill();
 
         ctx.restore();
       }

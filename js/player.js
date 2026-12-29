@@ -58,16 +58,20 @@
       this.stepTimer = 0;
       this.footsteps = [];
 
-      // Level 1 progression & interaction state
+      // Level progression & interaction state
       this.keysCollected = new Set();
+      this.hiddenCollected = new Set();
       this.inspectedIds = new Set();
       this.doorsUnlocked = 0;
+      this.switchesActivated = 0;
       this.hasMoved = false;
       this.hasAimed = false;
       this.levelCompleted = false;
+      this.pendingPuzzleOpen = false;
 
       this.nearbyDoor = null;
       this.nearbyInteractable = null;
+      this.nearbySwitch = null;
       this.interactionPrompt = '';
       this.alertTimer = 0;
       this.alertText = '';
@@ -85,7 +89,7 @@
      * @param {object} environment
      * @param {CollisionSystem} [collisionSystem]
      */
-    update(dt, input, aimTarget, environment, collisionSystem = this._fallbackCollision) {
+    update(dt, input, aimTarget, environment, collisionSystem = this._fallbackCollision, elapsedTime = 0) {
       const move = input.getMovementVector();
       this.isMoving = move.active;
       if (move.active) this.hasMoved = true;
@@ -171,6 +175,7 @@
 
       this._updateFootsteps(dt);
       this._collectNearbyKeys(environment);
+      this._collectNearbyHidden(environment);
       this._updateNearbyTargets(environment);
 
       if (this.invulnTimer > 0) {
@@ -188,9 +193,10 @@
       }
 
       this._checkHazards(environment);
+      this._checkShockZones(environment, elapsedTime);
 
       if (input.consumePress('KeyE') || input.consumePress('Space')) {
-        this._handleInteract(collisionSystem);
+        this._handleInteract(collisionSystem, environment);
       }
 
       // Check extraction zone arrival inside Exit Airlock
@@ -212,6 +218,18 @@
           key.collected = true;
           this.keysCollected.add(key.id);
           this._showToast(`ACQUIRED: ${key.name}`);
+        }
+      }
+    }
+
+    _collectNearbyHidden(environment) {
+      if (!environment.hiddenObjects) return;
+      for (const obj of environment.hiddenObjects) {
+        if (obj.collected) continue;
+        if (Math.hypot(this.x - obj.x, this.y - obj.y) <= 28) {
+          obj.collected = true;
+          this.hiddenCollected.add(obj.id);
+          this._showToast(`HIDDEN SAMPLE FOUND: ${obj.name} (${this.hiddenCollected.size}/${environment.hiddenObjects.length})`);
         }
       }
     }
@@ -241,13 +259,43 @@
         }
       }
 
+      let closestSwitch = null;
+      let closestSwitchDist = 48;
+
+      if (environment.switches) {
+        for (const sw of environment.switches) {
+          const dist = Math.hypot(this.x - sw.x, this.y - sw.y);
+          if (dist < closestSwitchDist) {
+            closestSwitchDist = dist;
+            closestSwitch = sw;
+          }
+        }
+      }
+
       this.nearbyDoor = null;
       this.nearbyInteractable = null;
+      this.nearbySwitch = null;
+
+      if (closestSwitch && closestSwitchDist <= closestItemDist && closestSwitchDist <= closestDoorDist) {
+        this.nearbySwitch = closestSwitch;
+        this.interactionPrompt = closestSwitch.active
+          ? `${closestSwitch.label} — ONLINE`
+          : `[E / SPACE] ACTIVATE ${closestSwitch.label}`;
+        return;
+      }
 
       if (closestItem && closestItemDist <= closestDoorDist) {
         this.nearbyInteractable = closestItem;
-        const verb = closestItem.type === 'medkit' ? 'USE' : 'INSPECT';
-        this.interactionPrompt = `[E / SPACE] ${verb} ${closestItem.label}`;
+        if (closestItem.type === 'puzzle-console') {
+          this.interactionPrompt = `[E / SPACE] ACCESS ${closestItem.label}`;
+        } else if (closestItem.type === 'generator-console') {
+          this.interactionPrompt = environment.powerRestored
+            ? 'GENERATOR ONLINE — REACH EAST EXIT LIFT!'
+            : `[E / SPACE] IGNITE ${closestItem.label}`;
+        } else {
+          const verb = closestItem.type === 'medkit' ? 'USE' : 'INSPECT';
+          this.interactionPrompt = `[E / SPACE] ${verb} ${closestItem.label}`;
+        }
         return;
       }
 
@@ -270,9 +318,22 @@
       this.interactionPrompt = '';
     }
 
-    _handleInteract(collisionSystem) {
+    _handleInteract(collisionSystem, environment) {
+      if (this.nearbySwitch) {
+        this._activateSwitch(this.nearbySwitch, environment);
+        return;
+      }
+
       if (this.nearbyInteractable) {
         const item = this.nearbyInteractable;
+        if (item.type === 'puzzle-console') {
+          this.pendingPuzzleOpen = true;
+          return;
+        }
+        if (item.type === 'generator-console') {
+          this._igniteGenerator(item, environment);
+          return;
+        }
         if (item.type === 'medkit' && !item.inspected) {
           this.health = Math.min(this.maxHealth, this.health + 45);
           this.stamina = this.maxStamina;
@@ -285,6 +346,52 @@
       }
 
       this._interactWithDoor(collisionSystem);
+    }
+
+    _activateSwitch(sw, environment) {
+      if (sw.active) {
+        this._showToast(`${sw.label} ALREADY ONLINE`, 2.0);
+        return;
+      }
+
+      if (sw.anyOrder) {
+        sw.active = true;
+        this.switchesActivated += 1;
+        if (this.switchesActivated === environment.switches.length) {
+          this._showToast('ALL 3 BREAKERS ONLINE — IGNITE GENERATOR WITH FUSE CORE!', 3.8);
+        } else {
+          this._showToast(`${sw.label} ONLINE (${this.switchesActivated}/${environment.switches.length})`, 2.6);
+        }
+        return;
+      }
+
+      const expectedOrder = this.switchesActivated + 1;
+      if (sw.order === expectedOrder) {
+        sw.active = true;
+        this.switchesActivated += 1;
+
+        if (this.switchesActivated === environment.switches.length) {
+          environment.switchesSolved = true;
+          this.keysCollected.add('power-switches-solved');
+          const theaterDoor = environment.doors.find((d) => d.id === 'door-theater');
+          if (theaterDoor && theaterDoor.state === 'locked') {
+            theaterDoor.state = 'open';
+            theaterDoor.openAngle = -0.95;
+            theaterDoor.angle = theaterDoor.openAngle;
+            this.doorsUnlocked += 1;
+          }
+          this._showToast('ALL BIO-RELAYS ONLINE — SURGICAL THEATER UNLOCKED!', 4.2);
+        } else {
+          this._showToast(`${sw.label} ACTIVATED (${this.switchesActivated}/3)`, 2.8);
+        }
+      } else {
+        for (const s of environment.switches) {
+          s.active = false;
+        }
+        this.switchesActivated = 0;
+        this.alertText = 'RELAY SEQUENCE ERROR — RESET (1.PHARMACY -> 2.RADIOLOGY -> 3.ICU)';
+        this.alertTimer = 2.4;
+      }
     }
 
     _interactWithDoor(collisionSystem) {
@@ -325,6 +432,68 @@
         }
         door.state = 'closed';
         door.angle = 0;
+      }
+    }
+
+    _igniteGenerator(item, environment) {
+      if (environment.powerRestored) {
+        this._showToast('GENERATOR OVERLOADING — REACH EAST EXIT LIFT!', 2.2);
+        return;
+      }
+
+      const allBreakers = this.switchesActivated >= environment.switches.length;
+      const hasFuse = this.keysCollected.has('key-fuse');
+
+      if (!allBreakers || !hasFuse) {
+        this.alertText = `NEED 3 BREAKERS (${this.switchesActivated}/${environment.switches.length}) & POWER FUSE CORE`;
+        this.alertTimer = 2.0;
+        return;
+      }
+
+      environment.powerRestored = true;
+      environment.overloadTimer = environment.overloadDuration;
+      item.inspected = true;
+      this.inspectedIds.add(item.id);
+      this.keysCollected.add('generator-powered');
+
+      const exitDoor = environment.doors.find((d) => d.id === 'door-basement-exit');
+      if (exitDoor && exitDoor.state === 'locked') {
+        exitDoor.state = 'open';
+        exitDoor.openAngle = 1.0;
+        exitDoor.angle = exitDoor.openAngle;
+        this.doorsUnlocked += 1;
+      }
+
+      // Boost hazard speeds slightly during overload sprint
+      for (const h of environment.hazards) {
+        h.speed *= 1.25;
+      }
+
+      this._showToast(item.message, 4.5);
+    }
+
+    _checkShockZones(environment, elapsedTime) {
+      if (!environment.shockZones || environment.shockZones.length === 0) return;
+
+      for (const zone of environment.shockZones) {
+        const cycle = ((elapsedTime + zone.phase) % zone.period) / zone.period;
+        if (cycle < 0.68) continue;
+
+        const closestX = Math.max(zone.x, Math.min(this.x, zone.x + zone.w));
+        const closestY = Math.max(zone.y, Math.min(this.y, zone.y + zone.h));
+        const dx = this.x - closestX;
+        const dy = this.y - closestY;
+        if (dx * dx + dy * dy < this.radius * this.radius && this.invulnTimer <= 0) {
+          this.health = Math.max(0, this.health - zone.damage);
+          this.invulnTimer = 1.05;
+          this.damageFlashTimer = 0.42;
+          this.alertText = `ELECTRICAL SHOCK (-${zone.damage} HP)`;
+          this.alertTimer = 1.2;
+          if (this.health === 0) {
+            this.isDead = true;
+          }
+          break;
+        }
       }
     }
 
