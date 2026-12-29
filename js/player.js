@@ -591,6 +591,8 @@
           controlDoor.angle = controlDoor.openAngle;
           this.doorsUnlocked += 1;
           this.addScore(SCORE_VALUES.DOOR_UNLOCK);
+          this._emitSound('door_unlock');
+          this._spawnRipple(controlDoor.x, controlDoor.y, '#00f5b8');
         }
         this._showToast('AUX POWER RESTORED — CONTROL VAULT (S-CENTER) UNLOCKED!', 4.2);
       }
@@ -606,6 +608,7 @@
       const hasFuse = this.keysCollected.has('key-fuse');
 
       if (!allBreakers || !hasFuse) {
+        this._emitSound('door_locked');
         this.alertText = `NEED 3 BREAKERS (${this.switchesActivated}/${environment.switches.length}) & POWER FUSE CORE`;
         this.alertTimer = 2.0;
         return;

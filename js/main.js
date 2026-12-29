@@ -799,6 +799,7 @@
     });
     victoryNewRunButton?.addEventListener('click', () => {
       game.playUiSound();
+      progressStore.setCurrentLevel(1);
       playSectorTransition(1, () => game.navigateToLevel(1));
     });
     victoryReplayButton?.addEventListener('click', () => {
@@ -1058,10 +1059,14 @@
           !event.repeat &&
           !activePanelId &&
           game.state.mode === GAME_STATES.TITLE &&
-          !(document.activeElement instanceof HTMLButtonElement && document.activeElement.hasAttribute('data-panel'))
+          !(
+            document.activeElement instanceof HTMLButtonElement &&
+            (document.activeElement.hasAttribute('data-panel') ||
+              document.activeElement.hasAttribute('data-level'))
+          )
         ) {
           event.preventDefault();
-          enterWard();
+          enterWard(document.activeElement === continueButton);
         }
       },
       { capture: true }
