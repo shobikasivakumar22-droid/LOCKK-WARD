@@ -1,6 +1,6 @@
 (() => {
   const LockedWard = (window.LockedWard = window.LockedWard || {});
-  const { CONFIG, GAME_STATES, InputHandler, Renderer } = LockedWard;
+  const { CONFIG, GAME_STATES, InputHandler, Renderer, createHospitalEnvironment } = LockedWard;
 
   /**
    * Core game controller managing initialization, state, loop timing, and rendering.
@@ -37,14 +37,8 @@
      * @returns {object}
      */
     _createInitialState() {
-      const paddingX = 128;
-      const paddingY = 72;
-      const wardBounds = {
-        x: paddingX,
-        y: paddingY,
-        width: CONFIG.CANVAS_WIDTH - paddingX * 2,
-        height: CONFIG.CANVAS_HEIGHT - paddingY * 2,
-      };
+      const environment = createHospitalEnvironment();
+      const wardBounds = environment.outerBounds;
 
       return {
         mode: GAME_STATES.TITLE,
@@ -52,15 +46,16 @@
         lampIntensity: 1,
         flickerEnabled: this.settings.flicker,
         flashlightIntensity: this.settings.flashlightIntensity,
+        environment,
         wardBounds,
         player: {
-          x: CONFIG.CANVAS_WIDTH * 0.5,
-          y: CONFIG.CANVAS_HEIGHT * 0.5,
-          radius: 14,
+          x: 490,
+          y: 362,
+          radius: 13,
         },
         aimTarget: {
-          x: CONFIG.CANVAS_WIDTH * 0.65,
-          y: CONFIG.CANVAS_HEIGHT * 0.5,
+          x: 680,
+          y: 260,
         },
         dustMotes: this._createDustMotes(wardBounds),
       };

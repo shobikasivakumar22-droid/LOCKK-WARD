@@ -3,7 +3,7 @@
   const { CONFIG, GAME_STATES } = LockedWard;
 
   /**
-   * Handles HiDPI Canvas 2D setup and renders both the homepage hospital scene and ward gameplay.
+   * Handles HiDPI Canvas 2D setup and renders both the homepage corridor and the 2D hospital environment.
    */
   class Renderer {
     /**
@@ -18,6 +18,13 @@
 
       this.ctx = context;
       this.dpr = 1;
+
+      // Offscreen lighting buffer for dynamic flashlight & wall-cast shadows
+      this.lightCanvas = document.createElement('canvas');
+      this.lightCanvas.width = CONFIG.CANVAS_WIDTH;
+      this.lightCanvas.height = CONFIG.CANVAS_HEIGHT;
+      this.lightCtx = this.lightCanvas.getContext('2d');
+
       this.resize();
     }
 
@@ -44,13 +51,595 @@
         return;
       }
 
-      this._drawFloor(state.wardBounds);
-      this._drawWardStructure(state.wardBounds, state.elapsedTime);
-      this._drawProps(state.wardBounds);
+      this._renderHospitalEnvironment(state);
+    }
+
+    /**
+     * Renders the detailed 2D abandoned hospital floor plan, props, lighting, and shadows.
+     * @param {object} state
+     */
+    _renderHospitalEnvironment(state) {
+      const { ctx } = this;
+      const { CANVAS_WIDTH, CANVAS_HEIGHT } = CONFIG;
+      const env = state.environment;
+
+      ctx.fillStyle = '#040607';
+      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+      this._drawRooms(env.rooms);
+      this._drawDecorations(env.decorations);
+      this._drawWindowMoonlight(env.windows);
+      this._drawProps(env.props, state.elapsedTime);
+      this._drawAmbientLights(env.lights, state.elapsedTime, state.flickerEnabled);
+      this._drawDarknessAndShadows(state, env);
+      this._drawWalls(env.walls);
+      this._drawDoors(env.doors, state.elapsedTime);
       this._drawPlayerAnchor(state.player, state.aimTarget, state.elapsedTime);
       this._drawDustMotes(state.dustMotes);
-      this._drawLighting(state);
       this._drawVignette();
+    }
+
+    _drawRooms(rooms) {
+      const { ctx } = this;
+      const tile = 32;
+
+      for (const room of rooms) {
+        ctx.fillStyle = room.floorColor;
+        ctx.fillRect(room.x, room.y, room.w, room.h);
+
+        // Checkerboard clinical tiles clipped to room
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(room.x, room.y, room.w, room.h);
+        ctx.clip();
+
+        ctx.fillStyle = room.tileAltColor;
+        const cols = Math.ceil(room.w / tile);
+        const rows = Math.ceil(room.h / tile);
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if ((r + c) % 2 === 0) {
+              ctx.fillRect(room.x + c * tile, room.y + r * tile, tile, tile);
+            }
+          }
+        }
+
+        // Grout grid lines
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = room.x; x <= room.x + room.w; x += tile) {
+          ctx.moveTo(x, room.y);
+          ctx.lineTo(x, room.y + room.h);
+        }
+        for (let y = room.y; y <= room.y + room.h; y += tile) {
+          ctx.moveTo(room.x, y);
+          ctx.lineTo(room.x + room.w, y);
+        }
+        ctx.stroke();
+
+        // Corridor hospital guidance stripe
+        if (room.stripeColor) {
+          ctx.fillStyle = room.stripeColor;
+          ctx.fillRect(room.x, room.y + room.h * 0.5 - 8, room.w, 16);
+        }
+
+        // Subtle stenciled room label on floor
+        ctx.fillStyle = room.accentColor;
+        ctx.globalAlpha = 0.28;
+        ctx.font = 'bold 11px "Courier New", monospace';
+        ctx.fillText(room.name, room.x + 16, room.y + room.h - 14);
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+      }
+    }
+
+    _drawDecorations(decorations) {
+      const { ctx } = this;
+
+      for (const item of decorations) {
+        if (item.type === 'stain') {
+          ctx.fillStyle = item.color;
+          ctx.beginPath();
+          ctx.ellipse(item.x, item.y, item.rx, item.ry, 0.25, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (item.type === 'papers') {
+          for (let i = 0; i < item.count; i++) {
+            ctx.save();
+            ctx.translate(item.x + i * 14, item.y + (i % 2) * 9);
+            ctx.rotate((i - 1) * 0.32);
+            ctx.fillStyle = 'rgba(218, 226, 220, 0.58)';
+            ctx.fillRect(-6, -8, 12, 16);
+            ctx.fillStyle = 'rgba(70, 90, 88, 0.55)';
+            ctx.fillRect(-4, -5, 8, 2);
+            ctx.fillRect(-4, -1, 6, 2);
+            ctx.restore();
+          }
+        } else if (item.type === 'vent') {
+          ctx.fillStyle = '#0d1414';
+          ctx.strokeStyle = 'rgba(130, 165, 160, 0.35)';
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(item.x, item.y, item.w, item.h);
+          ctx.strokeRect(item.x, item.y, item.w, item.h);
+          ctx.beginPath();
+          for (let sx = item.x + 6; sx < item.x + item.w - 4; sx += 6) {
+            ctx.moveTo(sx, item.y + 4);
+            ctx.lineTo(sx, item.y + item.h - 4);
+          }
+          ctx.stroke();
+        } else if (item.type === 'cross') {
+          const s = item.size;
+          const arm = s * 0.34;
+          ctx.fillStyle = 'rgba(215, 58, 73, 0.34)';
+          ctx.fillRect(item.x - arm * 0.5, item.y - s * 0.5, arm, s);
+          ctx.fillRect(item.x - s * 0.5, item.y - arm * 0.5, s, arm);
+        }
+      }
+    }
+
+    _drawWindowMoonlight(windows) {
+      const { ctx } = this;
+
+      for (const win of windows) {
+        ctx.fillStyle = '#38bdf8';
+        ctx.globalAlpha = 0.45;
+        ctx.fillRect(win.x, win.y, win.w, win.h);
+        ctx.globalAlpha = 1;
+
+        const isDown = win.dir === 'down';
+        const startY = isDown ? win.y + win.h : win.y;
+        const endY = isDown ? startY + 135 : startY - 135;
+
+        const grad = ctx.createLinearGradient(0, startY, 0, endY);
+        grad.addColorStop(0, 'rgba(125, 211, 252, 0.14)');
+        grad.addColorStop(1, 'rgba(125, 211, 252, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(win.x, startY);
+        ctx.lineTo(win.x + win.w, startY);
+        ctx.lineTo(win.x + win.w + 26, endY);
+        ctx.lineTo(win.x - 14, endY);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    _drawProps(props, elapsedTime) {
+      const { ctx } = this;
+
+      for (const prop of props) {
+        // Soft drop shadow for rectangular furniture
+        if (prop.w && prop.h && prop.type !== 'hazard-pad') {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+          ctx.fillRect(prop.x + 4, prop.y + 5, prop.w, prop.h);
+        }
+
+        switch (prop.type) {
+          case 'bed': {
+            ctx.fillStyle = '#2a373b';
+            ctx.strokeStyle = '#577078';
+            ctx.lineWidth = 2;
+            ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+            ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+
+            // Blanket sheet
+            ctx.fillStyle = prop.sheetColor;
+            ctx.fillRect(prop.x + 28, prop.y + 4, prop.w - 32, prop.h - 8);
+
+            // Pillow
+            ctx.fillStyle = prop.pillowColor;
+            ctx.fillRect(prop.x + 6, prop.y + 9, 18, prop.h - 18);
+            break;
+          }
+
+          case 'op-table': {
+            ctx.fillStyle = '#252d4a';
+            ctx.strokeStyle = '#6366f1';
+            ctx.lineWidth = 2;
+            ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+            ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+
+            ctx.fillStyle = prop.padColor;
+            ctx.fillRect(prop.x + 8, prop.y + 7, prop.w - 16, prop.h - 14);
+
+            // Overhead surgical lamp halo
+            const cx = prop.x + prop.w * 0.5;
+            const cy = prop.y + prop.h * 0.5;
+            ctx.strokeStyle = 'rgba(129, 140, 248, 0.55)';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+            ctx.stroke();
+            break;
+          }
+
+          case 'monitor': {
+            ctx.fillStyle = '#182024';
+            ctx.strokeStyle = '#475961';
+            ctx.lineWidth = 1.5;
+            ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+            ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+
+            const pulse = 0.72 + 0.28 * Math.sin(elapsedTime * 5 + prop.x);
+            ctx.fillStyle = prop.screenColor;
+            ctx.globalAlpha = pulse;
+            ctx.fillRect(prop.x + 3, prop.y + 3, prop.w - 6, prop.h - 8);
+            ctx.globalAlpha = 1;
+            break;
+          }
+
+          case 'iv-stand': {
+            ctx.strokeStyle = '#7ea3b0';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(prop.x, prop.y, prop.r, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = prop.bagColor;
+            ctx.beginPath();
+            ctx.arc(prop.x, prop.y, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+          }
+
+          case 'desk':
+          case 'cabinet':
+          case 'table':
+          case 'cart': {
+            ctx.fillStyle = prop.fill;
+            ctx.strokeStyle = prop.stroke;
+            ctx.lineWidth = 2;
+            ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+            ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+            break;
+          }
+
+          case 'lab-bench': {
+            ctx.fillStyle = prop.fill;
+            ctx.strokeStyle = prop.stroke;
+            ctx.lineWidth = 2;
+            ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+            ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+
+            // Colorful chemical vials
+            prop.vials.forEach((color, idx) => {
+              const vx = prop.x + 22 + idx * 36;
+              const vy = prop.y + prop.h * 0.5;
+              ctx.fillStyle = color;
+              ctx.beginPath();
+              ctx.arc(vx, vy, 5.5, 0, Math.PI * 2);
+              ctx.fill();
+            });
+            break;
+          }
+
+          case 'rack': {
+            ctx.fillStyle = prop.fill;
+            ctx.strokeStyle = prop.stroke;
+            ctx.lineWidth = 2;
+            ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+            ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+
+            prop.crates.forEach((color, idx) => {
+              const cx = prop.x + 10 + idx * 34;
+              ctx.fillStyle = color;
+              ctx.globalAlpha = 0.78;
+              ctx.fillRect(cx, prop.y + 7, 24, prop.h - 14);
+              ctx.globalAlpha = 1;
+            });
+            break;
+          }
+
+          case 'chair': {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+            ctx.beginPath();
+            ctx.arc(prop.x + 3, prop.y + 4, prop.r, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = prop.color;
+            ctx.strokeStyle = '#d69e5c';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(prop.x, prop.y, prop.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            break;
+          }
+
+          case 'waiting-row': {
+            for (let i = 0; i < prop.count; i++) {
+              const sx = prop.x + i * 32;
+              ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+              ctx.fillRect(sx + 3, prop.y + 4, 24, 24);
+              ctx.fillStyle = prop.color;
+              ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+              ctx.lineWidth = 1.5;
+              ctx.fillRect(sx, prop.y, 24, 24);
+              ctx.strokeRect(sx, prop.y, 24, 24);
+            }
+            break;
+          }
+
+          case 'cooler': {
+            ctx.fillStyle = '#1b2b36';
+            ctx.strokeStyle = prop.glow;
+            ctx.lineWidth = 2;
+            ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+            ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+            ctx.fillStyle = prop.glow;
+            ctx.beginPath();
+            ctx.arc(prop.x + prop.w * 0.5, prop.y + prop.h * 0.5, 6, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+          }
+
+          case 'breaker': {
+            ctx.fillStyle = '#292226';
+            ctx.strokeStyle = '#6b4f56';
+            ctx.lineWidth = 2;
+            ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+            ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+
+            const ledOn = Math.sin(elapsedTime * 4) > -0.2;
+            ctx.fillStyle = ledOn ? '#ef4444' : '#7f1d1d';
+            ctx.fillRect(prop.x + 10, prop.y + 14, 7, 7);
+            ctx.fillStyle = '#f59e0b';
+            ctx.fillRect(prop.x + 10, prop.y + 30, 7, 7);
+            break;
+          }
+
+          case 'hazard-pad': {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(prop.x, prop.y, prop.w, prop.h);
+            ctx.clip();
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
+            ctx.fillRect(prop.x, prop.y, prop.w, prop.h);
+            ctx.strokeStyle = 'rgba(250, 204, 21, 0.34)';
+            ctx.lineWidth = 8;
+            for (let d = -prop.h; d < prop.w + prop.h; d += 22) {
+              ctx.beginPath();
+              ctx.moveTo(prop.x + d, prop.y);
+              ctx.lineTo(prop.x + d - prop.h, prop.y + prop.h);
+              ctx.stroke();
+            }
+            ctx.restore();
+            ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(prop.x, prop.y, prop.w, prop.h);
+            break;
+          }
+
+          case 'wheelchair': {
+            ctx.save();
+            ctx.translate(prop.x, prop.y);
+            ctx.rotate(prop.angle);
+            ctx.fillStyle = prop.color;
+            ctx.fillRect(-13, -13, 26, 26);
+            ctx.strokeStyle = '#94c9c3';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(-16, -13);
+            ctx.lineTo(-16, 13);
+            ctx.moveTo(16, -13);
+            ctx.lineTo(16, 13);
+            ctx.stroke();
+            ctx.restore();
+            break;
+          }
+
+          case 'extinguisher': {
+            ctx.fillStyle = '#dc2626';
+            ctx.beginPath();
+            ctx.arc(prop.x, prop.y, prop.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#fca5a5';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            break;
+          }
+        }
+      }
+    }
+
+    _drawAmbientLights(lights, elapsedTime, flickerEnabled) {
+      const { ctx } = this;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+
+      for (let i = 0; i < lights.length; i++) {
+        const light = lights[i];
+        let intensity = 1;
+        if (flickerEnabled && light.flicker) {
+          const wave = Math.sin(elapsedTime * (8 + i) + i) * Math.cos(elapsedTime * 3.1);
+          intensity = wave > 0.78 ? 0.42 : 0.92 + Math.sin(elapsedTime * 2.5 + i) * 0.08;
+        }
+
+        const grad = ctx.createRadialGradient(light.x, light.y, 8, light.x, light.y, light.radius);
+        grad.addColorStop(0, light.color);
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+        ctx.globalAlpha = intensity;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(light.x, light.y, light.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    /**
+     * Renders ambient darkness, flashlight cutout, and real-time wall-cast shadows.
+     * @param {object} state
+     * @param {object} env
+     */
+    _drawDarknessAndShadows(state, env) {
+      const lctx = this.lightCtx;
+      if (!lctx) return;
+
+      const { CANVAS_WIDTH, CANVAS_HEIGHT } = CONFIG;
+      const { player, aimTarget } = state;
+      const darknessAlpha = 0.72;
+
+      lctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+      lctx.globalCompositeOperation = 'source-over';
+      lctx.fillStyle = `rgba(3, 5, 8, ${darknessAlpha})`;
+      lctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+      // Punch out proximity aura, flashlight cone, and room lamp pools
+      lctx.globalCompositeOperation = 'destination-out';
+
+      const aura = lctx.createRadialGradient(player.x, player.y, 16, player.x, player.y, 138);
+      aura.addColorStop(0, 'rgba(0, 0, 0, 0.95)');
+      aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      lctx.fillStyle = aura;
+      lctx.beginPath();
+      lctx.arc(player.x, player.y, 138, 0, Math.PI * 2);
+      lctx.fill();
+
+      const angle = Math.atan2(aimTarget.y - player.y, aimTarget.x - player.x);
+      const beamScale = state.flashlightIntensity ?? 1;
+      const beamLength = Math.round(440 * Math.min(1.25, 0.85 + beamScale * 0.15));
+      const spread = 0.36;
+
+      const cone = lctx.createRadialGradient(player.x, player.y, 12, player.x, player.y, beamLength);
+      cone.addColorStop(0, `rgba(0, 0, 0, ${Math.min(1, 0.95 * beamScale)})`);
+      cone.addColorStop(0.65, `rgba(0, 0, 0, ${Math.min(0.88, 0.6 * beamScale)})`);
+      cone.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      lctx.fillStyle = cone;
+      lctx.beginPath();
+      lctx.moveTo(player.x, player.y);
+      lctx.arc(player.x, player.y, beamLength, angle - spread, angle + spread);
+      lctx.closePath();
+      lctx.fill();
+
+      // Subtle visibility around active room lights
+      for (const light of env.lights) {
+        const pool = lctx.createRadialGradient(light.x, light.y, 6, light.x, light.y, light.radius * 0.72);
+        pool.addColorStop(0, 'rgba(0, 0, 0, 0.45)');
+        pool.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        lctx.fillStyle = pool;
+        lctx.beginPath();
+        lctx.arc(light.x, light.y, light.radius * 0.72, 0, Math.PI * 2);
+        lctx.fill();
+      }
+
+      // Cast shadows behind walls relative to player position
+      lctx.globalCompositeOperation = 'source-over';
+      lctx.fillStyle = `rgba(3, 5, 8, ${darknessAlpha})`;
+      this._drawWallShadows(lctx, player, env.walls, 700);
+
+      // Composite lighting mask onto main canvas
+      this.ctx.drawImage(this.lightCanvas, 0, 0);
+    }
+
+    /**
+     * Projects shadow hulls from back-facing wall edges away from the light origin.
+     */
+    _drawWallShadows(lctx, origin, walls, shadowDist) {
+      for (const wall of walls) {
+        const cx = wall.x + wall.w * 0.5;
+        const cy = wall.y + wall.h * 0.5;
+        if (Math.hypot(cx - origin.x, cy - origin.y) > 640) continue;
+
+        const edges = [
+          { ax: wall.x, ay: wall.y, bx: wall.x + wall.w, by: wall.y, nx: 0, ny: -1 },
+          { ax: wall.x + wall.w, ay: wall.y, bx: wall.x + wall.w, by: wall.y + wall.h, nx: 1, ny: 0 },
+          { ax: wall.x + wall.w, ay: wall.y + wall.h, bx: wall.x, by: wall.y + wall.h, nx: 0, ny: 1 },
+          { ax: wall.x, ay: wall.y + wall.h, bx: wall.x, by: wall.y, nx: -1, ny: 0 },
+        ];
+
+        for (const e of edges) {
+          const mx = (e.ax + e.bx) * 0.5;
+          const my = (e.ay + e.by) * 0.5;
+          const dot = (mx - origin.x) * e.nx + (my - origin.y) * e.ny;
+          if (dot <= 0) continue;
+
+          const daLen = Math.hypot(e.ax - origin.x, e.ay - origin.y) || 1;
+          const dbLen = Math.hypot(e.bx - origin.x, e.by - origin.y) || 1;
+          const extAx = e.ax + ((e.ax - origin.x) / daLen) * shadowDist;
+          const extAy = e.ay + ((e.ay - origin.y) / daLen) * shadowDist;
+          const extBx = e.bx + ((e.bx - origin.x) / dbLen) * shadowDist;
+          const extBy = e.by + ((e.by - origin.y) / dbLen) * shadowDist;
+
+          lctx.beginPath();
+          lctx.moveTo(e.ax, e.ay);
+          lctx.lineTo(e.bx, e.by);
+          lctx.lineTo(extBx, extBy);
+          lctx.lineTo(extAx, extAy);
+          lctx.closePath();
+          lctx.fill();
+        }
+      }
+    }
+
+    _drawWalls(walls) {
+      const { ctx } = this;
+
+      for (const wall of walls) {
+        // Wall drop shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.fillRect(wall.x + 3, wall.y + 4, wall.w, wall.h);
+
+        // Main concrete wall fill
+        ctx.fillStyle = '#182423';
+        ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+
+        // Crisp clinical top trim
+        ctx.strokeStyle = '#385450';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
+      }
+    }
+
+    _drawDoors(doors, elapsedTime) {
+      const { ctx } = this;
+
+      for (const door of doors) {
+        ctx.save();
+        ctx.translate(door.x, door.y);
+
+        const isHorizontal = door.orientation === 'h';
+        const baseAngle = isHorizontal ? 0 : Math.PI * 0.5;
+        const leafAngle = baseAngle + door.angle;
+
+        // Door frame hinge markers
+        ctx.fillStyle = door.frameColor;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        const endX = Math.cos(baseAngle) * door.length;
+        const endY = Math.sin(baseAngle) * door.length;
+        ctx.beginPath();
+        ctx.arc(endX, endY, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Door leaf shadow + panel
+        ctx.rotate(leafAngle);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+        ctx.fillRect(2, -1, door.length, 8);
+
+        ctx.fillStyle = door.color;
+        ctx.strokeStyle = door.frameColor;
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(0, -4, door.length, 8);
+        ctx.strokeRect(0, -4, door.length, 8);
+
+        // Pulsing lock LED for sealed doors
+        if (door.state === 'locked') {
+          const pulse = 0.55 + 0.45 * Math.sin(elapsedTime * 4);
+          ctx.fillStyle = '#ff2a55';
+          ctx.globalAlpha = pulse;
+          ctx.beginPath();
+          ctx.arc(door.length * 0.5, 0, 3.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.restore();
+      }
     }
 
     /**
@@ -62,7 +651,6 @@
       const { CANVAS_WIDTH, CANVAS_HEIGHT } = CONFIG;
       const t = state.elapsedTime;
 
-      // Subtle camera parallax driven by pointer position
       const normX = (state.aimTarget.x / CANVAS_WIDTH - 0.5) * 2;
       const normY = (state.aimTarget.y / CANVAS_HEIGHT - 0.5) * 2;
       const vpX = CANVAS_WIDTH * 0.5 - normX * 26;
@@ -75,11 +663,9 @@
       const farTop = vpY - farH * 0.5;
       const farBottom = vpY + farH * 0.5;
 
-      // Base darkness
       ctx.fillStyle = '#040606';
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
-      // Ceiling plane
       const ceilingGrad = ctx.createLinearGradient(0, 0, 0, farTop);
       ceilingGrad.addColorStop(0, '#0a100e');
       ceilingGrad.addColorStop(1, '#040606');
@@ -92,7 +678,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Floor plane
       const floorGrad = ctx.createLinearGradient(0, farBottom, 0, CANVAS_HEIGHT);
       floorGrad.addColorStop(0, '#050807');
       floorGrad.addColorStop(0.45, '#0c1311');
@@ -106,7 +691,6 @@
       ctx.closePath();
       ctx.fill();
 
-      // Left & right hospital walls
       const drawWall = (xOuterTop, xOuterBottom, xInner, isLeft) => {
         const wallGrad = ctx.createLinearGradient(isLeft ? 0 : CANVAS_WIDTH, 0, xInner, 0);
         wallGrad.addColorStop(0, '#141f1b');
@@ -125,25 +709,13 @@
       drawWall(0, 0, farLeft, true);
       drawWall(CANVAS_WIDTH, CANVAS_WIDTH, farRight, false);
 
-      // Perspective floor grid & tile seams
       this._drawCorridorGrid(vpX, vpY, farLeft, farRight, farTop, farBottom);
-
-      // Receding corridor doors & wall wainscoting
       this._drawCorridorDetails(vpX, vpY, farLeft, farRight, farTop, farBottom, t, state.lampIntensity);
-
-      // Far end lockdown door & eerie red emergency light
       this._drawFarEndDoor(farLeft, farTop, farW, farH, t, state.lampIntensity);
-
-      // Abandoned hospital props (wheelchair & overturned gurney silhouettes)
       this._drawCorridorSilhouettes(farLeft, farRight, farBottom, t);
-
-      // Flickering ceiling fluorescent fixtures & floor reflections
       this._drawCorridorLights(vpX, farTop, farBottom, t, state.lampIntensity, state.flickerEnabled);
-
-      // Drifting ash/dust motes across the hallway
       this._drawDustMotes(state.dustMotes);
 
-      // Subtle flashlight inspection beam following pointer
       const beamScale = state.flashlightIntensity ?? 1;
       const beam = ctx.createRadialGradient(
         state.aimTarget.x,
@@ -168,7 +740,6 @@
       ctx.lineWidth = 1;
       ctx.beginPath();
 
-      // Perspective longitudinal tile lines on floor
       const floorCols = 8;
       for (let i = 1; i < floorCols; i++) {
         const ratio = i / floorCols;
@@ -178,7 +749,6 @@
         ctx.lineTo(nearX, CANVAS_HEIGHT);
       }
 
-      // Horizontal floor & ceiling depth ribs
       const depthSteps = [0.08, 0.18, 0.32, 0.5, 0.72, 0.92];
       for (const s of depthSteps) {
         const yFloor = farBottom + (CANVAS_HEIGHT - farBottom) * s;
@@ -192,7 +762,6 @@
         ctx.lineTo(rightFloor, yCeil);
       }
 
-      // Wall wainscot chair-rail lines
       ctx.moveTo(0, CANVAS_HEIGHT * 0.56);
       ctx.lineTo(farLeft, vpY + 12);
       ctx.moveTo(CANVAS_WIDTH, CANVAS_HEIGHT * 0.56);
@@ -204,10 +773,8 @@
     _drawCorridorDetails(vpX, vpY, farLeft, farRight, farTop, farBottom, t, lampIntensity) {
       const { ctx } = this;
       const { CANVAS_WIDTH, CANVAS_HEIGHT } = CONFIG;
-
       const lerp = (a, b, p) => a + (b - a) * p;
 
-      // Helper to draw a perspective doorway on either wall
       const drawWallDoor = (isLeft, nearP, farP, ajar = false) => {
         const xOuter = isLeft ? 0 : CANVAS_WIDTH;
         const xInner = isLeft ? farLeft : farRight;
@@ -231,7 +798,6 @@
         ctx.fill();
         ctx.stroke();
 
-        // Small barred transom/observation pane
         const paneTop1 = lerp(top1, bot1, 0.16);
         const paneTop2 = lerp(top2, bot2, 0.16);
         const paneBot1 = lerp(top1, bot1, 0.34);
@@ -254,7 +820,6 @@
       drawWallDoor(false, 0.2, 0.4, true);
       drawWallDoor(false, 0.58, 0.74, false);
 
-      // Dangling broken ceiling wires swaying gently
       const sway = Math.sin(t * 1.4) * 8;
       ctx.strokeStyle = 'rgba(42, 56, 51, 0.85)';
       ctx.lineWidth = 2;
@@ -265,7 +830,6 @@
       ctx.quadraticCurveTo(vpX + 132 - sway * 0.4, 85, vpX + 128 - sway * 0.7, 124);
       ctx.stroke();
 
-      // Rare spark flash on dangling wire during power dip
       if (lampIntensity < 0.6) {
         ctx.fillStyle = 'rgba(210, 245, 232, 0.85)';
         ctx.beginPath();
@@ -277,14 +841,12 @@
     _drawFarEndDoor(farLeft, farTop, farW, farH, t, lampIntensity) {
       const { ctx } = this;
 
-      // Dark bulkhead wall at end of corridor
       ctx.fillStyle = '#050807';
       ctx.fillRect(farLeft, farTop, farW, farH);
       ctx.strokeStyle = 'rgba(65, 88, 79, 0.45)';
       ctx.lineWidth = 2;
       ctx.strokeRect(farLeft, farTop, farW, farH);
 
-      // Double steel ward doors
       const doorW = 84;
       const doorH = 104;
       const doorX = farLeft + (farW - doorW) * 0.5;
@@ -299,7 +861,6 @@
       ctx.lineTo(doorX + doorW * 0.5, doorY + doorH);
       ctx.stroke();
 
-      // Pulsing crimson lockdown beacon above the double doors
       const beaconPulse = 0.55 + 0.45 * Math.sin(t * 2.8);
       const beaconX = doorX + doorW * 0.5;
       const beaconY = doorY - 12;
@@ -314,7 +875,6 @@
       ctx.fillStyle = `rgba(235, 65, 65, ${0.7 + 0.3 * beaconPulse})`;
       ctx.fillRect(beaconX - 10, beaconY - 3, 20, 6);
 
-      // Faint ominous shadow silhouette that briefly appears during low-power flicker
       if (lampIntensity < 0.65) {
         ctx.fillStyle = 'rgba(2, 3, 3, 0.92)';
         ctx.beginPath();
@@ -328,7 +888,6 @@
       const { ctx } = this;
       const bob = Math.sin(t * 0.8) * 1.2;
 
-      // Abandoned wheelchair silhouette on the left mid-ground
       const wx = farLeft - 95;
       const wy = farBottom + 95;
       ctx.save();
@@ -336,7 +895,6 @@
       ctx.fillStyle = 'rgba(10, 16, 14, 0.95)';
       ctx.lineWidth = 4;
 
-      // Backrest & seat
       ctx.beginPath();
       ctx.moveTo(wx - 18, wy - 68);
       ctx.lineTo(wx - 14, wy - 20);
@@ -344,7 +902,6 @@
       ctx.lineTo(wx + 28, wy + 12);
       ctx.stroke();
 
-      // Wheelchair wheel
       ctx.beginPath();
       ctx.arc(wx - 6, wy - 6, 26, 0, Math.PI * 2);
       ctx.stroke();
@@ -353,7 +910,6 @@
       ctx.stroke();
       ctx.restore();
 
-      // Abandoned IV stand / gurney frame silhouette on right
       const ix = farRight + 108;
       const iy = farBottom + 72 + bob;
       ctx.save();
@@ -385,11 +941,9 @@
           flicker = idx === 1 ? lampIntensity : localWave > 0.84 ? 0.28 : 0.88;
         }
 
-        // Tube fixture glow
         ctx.fillStyle = `rgba(190, 238, 218, ${0.72 * flicker})`;
         ctx.fillRect(vpX - f.w * 0.5, f.y, f.w, f.h);
 
-        // Downward volumetric light cone
         const cone = ctx.createRadialGradient(vpX, f.y + 10, 12, vpX, f.floorY, f.radius);
         cone.addColorStop(0, `rgba(165, 216, 194, ${0.2 * flicker})`);
         cone.addColorStop(0.55, `rgba(120, 170, 150, ${0.07 * flicker})`);
@@ -397,144 +951,6 @@
         ctx.fillStyle = cone;
         ctx.fillRect(0, 0, CONFIG.CANVAS_WIDTH, CONFIG.CANVAS_HEIGHT);
       });
-    }
-
-    /**
-     * @param {{ x: number, y: number, width: number, height: number }} bounds
-     */
-    _drawFloor(bounds) {
-      const { ctx } = this;
-      const { PALETTE, CANVAS_WIDTH, CANVAS_HEIGHT, TILE_SIZE } = CONFIG;
-
-      ctx.fillStyle = PALETTE.VOID;
-      ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
-
-      ctx.fillStyle = PALETTE.FLOOR_BASE;
-      ctx.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
-
-      // Subtle checkerboard clinical tiles
-      const cols = Math.floor(bounds.width / TILE_SIZE);
-      const rows = Math.floor(bounds.height / TILE_SIZE);
-      ctx.fillStyle = PALETTE.FLOOR_ALT;
-      for (let row = 0; row < rows; row++) {
-        for (let col = 0; col < cols; col++) {
-          if ((row + col) % 2 === 0) {
-            ctx.fillRect(
-              bounds.x + col * TILE_SIZE,
-              bounds.y + row * TILE_SIZE,
-              TILE_SIZE,
-              TILE_SIZE
-            );
-          }
-        }
-      }
-
-      // Tile grout lines
-      ctx.strokeStyle = PALETTE.FLOOR_GRID;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let x = bounds.x; x <= bounds.x + bounds.width; x += TILE_SIZE) {
-        ctx.moveTo(x, bounds.y);
-        ctx.lineTo(x, bounds.y + bounds.height);
-      }
-      for (let y = bounds.y; y <= bounds.y + bounds.height; y += TILE_SIZE) {
-        ctx.moveTo(bounds.x, y);
-        ctx.lineTo(bounds.x + bounds.width, y);
-      }
-      ctx.stroke();
-    }
-
-    /**
-     * @param {{ x: number, y: number, width: number, height: number }} bounds
-     * @param {number} elapsedTime
-     */
-    _drawWardStructure(bounds, elapsedTime) {
-      const { ctx } = this;
-      const { PALETTE } = CONFIG;
-      const wallThickness = 22;
-
-      // Outer containment walls
-      ctx.fillStyle = PALETTE.WALL_FILL;
-      ctx.strokeStyle = PALETTE.WALL_STROKE;
-      ctx.lineWidth = 2;
-
-      const walls = [
-        { x: bounds.x - wallThickness, y: bounds.y - wallThickness, w: bounds.width + wallThickness * 2, h: wallThickness },
-        { x: bounds.x - wallThickness, y: bounds.y + bounds.height, w: bounds.width + wallThickness * 2, h: wallThickness },
-        { x: bounds.x - wallThickness, y: bounds.y, w: wallThickness, h: bounds.height },
-        { x: bounds.x + bounds.width, y: bounds.y, w: wallThickness, h: bounds.height },
-      ];
-
-      for (const wall of walls) {
-        ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
-        ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
-      }
-
-      // Locked steel door on the east wall
-      const doorWidth = 24;
-      const doorHeight = 112;
-      const doorX = bounds.x + bounds.width - 1;
-      const doorY = bounds.y + bounds.height * 0.5 - doorHeight * 0.5;
-
-      ctx.fillStyle = PALETTE.DOOR_METAL;
-      ctx.fillRect(doorX, doorY, doorWidth, doorHeight);
-      ctx.strokeStyle = '#3b4b45';
-      ctx.strokeRect(doorX, doorY, doorWidth, doorHeight);
-
-      // Pulsing lock indicator LED
-      const pulse = 0.55 + 0.45 * Math.sin(elapsedTime * 3.5);
-      ctx.fillStyle = PALETTE.DOOR_LOCKED;
-      ctx.globalAlpha = pulse;
-      ctx.beginPath();
-      ctx.arc(doorX + 12, doorY + 18, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-
-      // Barred observation window along the top wall casting faint light shafts
-      const windowX = bounds.x + 180;
-      const windowW = 190;
-      ctx.fillStyle = '#253932';
-      ctx.fillRect(windowX, bounds.y - 16, windowW, 12);
-
-      const shaftGradient = ctx.createLinearGradient(0, bounds.y, 0, bounds.y + 240);
-      shaftGradient.addColorStop(0, PALETTE.WINDOW_LIGHT);
-      shaftGradient.addColorStop(1, 'rgba(155, 196, 178, 0)');
-      ctx.fillStyle = shaftGradient;
-      ctx.beginPath();
-      ctx.moveTo(windowX, bounds.y);
-      ctx.lineTo(windowX + windowW, bounds.y);
-      ctx.lineTo(windowX + windowW + 48, bounds.y + 240);
-      ctx.lineTo(windowX - 24, bounds.y + 240);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    /**
-     * Draws static placeholder ward furniture to establish scale and mood.
-     * @param {{ x: number, y: number, width: number, height: number }} bounds
-     */
-    _drawProps(bounds) {
-      const { ctx } = this;
-      const gurneyX = bounds.x + 96;
-      const gurneyY = bounds.y + 92;
-
-      // Clinical bed / gurney silhouette
-      ctx.fillStyle = '#18221e';
-      ctx.strokeStyle = '#2c3d37';
-      ctx.lineWidth = 2;
-      ctx.fillRect(gurneyX, gurneyY, 132, 62);
-      ctx.strokeRect(gurneyX, gurneyY, 132, 62);
-
-      // Pillow
-      ctx.fillStyle = '#25332e';
-      ctx.fillRect(gurneyX + 10, gurneyY + 11, 28, 40);
-
-      // Supply cabinet in bottom-left corner
-      const cabX = bounds.x + 42;
-      const cabY = bounds.y + bounds.height - 96;
-      ctx.fillStyle = '#192420';
-      ctx.fillRect(cabX, cabY, 78, 54);
-      ctx.strokeRect(cabX, cabY, 78, 54);
     }
 
     /**
@@ -551,22 +967,19 @@
       ctx.save();
       ctx.translate(player.x, player.y);
 
-      // Subtle spawn ring
-      ctx.strokeStyle = 'rgba(143, 179, 162, 0.32)';
+      ctx.strokeStyle = 'rgba(0, 245, 184, 0.42)';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Subject marker body
       ctx.rotate(angle);
       ctx.fillStyle = CONFIG.PALETTE.PLAYER_MARKER;
       ctx.beginPath();
       ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
       ctx.fill();
 
-      // Facing indicator
-      ctx.fillStyle = CONFIG.PALETTE.CLINICAL_GLOW;
+      ctx.fillStyle = '#00f5b8';
       ctx.beginPath();
       ctx.moveTo(player.radius + 8, 0);
       ctx.lineTo(player.radius - 2, -5);
@@ -594,42 +1007,6 @@
       ctx.globalAlpha = 1;
     }
 
-    /**
-     * Renders flickering overhead ward lamp and directional flashlight cone.
-     * @param {object} state
-     */
-    _drawLighting(state) {
-      const { ctx } = this;
-      const { player, aimTarget, lampIntensity, mode } = state;
-
-      // Overhead fluorescent pool near center
-      const centerX = CONFIG.CANVAS_WIDTH * 0.5;
-      const centerY = CONFIG.CANVAS_HEIGHT * 0.5;
-      const overhead = ctx.createRadialGradient(centerX, centerY, 20, centerX, centerY, 340);
-      overhead.addColorStop(0, `rgba(170, 212, 194, ${0.14 * lampIntensity})`);
-      overhead.addColorStop(1, 'rgba(170, 212, 194, 0)');
-      ctx.fillStyle = overhead;
-      ctx.fillRect(0, 0, CONFIG.CANVAS_WIDTH, CONFIG.CANVAS_HEIGHT);
-
-      // Directional flashlight cone from player anchor toward aim target
-      const angle = Math.atan2(aimTarget.y - player.y, aimTarget.x - player.x);
-      const beamLength = mode === GAME_STATES.PLAYING ? 440 : 320;
-      const beamScale = state.flashlightIntensity ?? 1;
-      const spread = 0.34;
-
-      const beamGrad = ctx.createRadialGradient(player.x, player.y, 12, player.x, player.y, beamLength);
-      beamGrad.addColorStop(0, `rgba(220, 240, 228, ${Math.min(0.4, 0.22 * beamScale)})`);
-      beamGrad.addColorStop(0.55, `rgba(143, 179, 162, ${Math.min(0.2, 0.09 * beamScale)})`);
-      beamGrad.addColorStop(1, 'rgba(143, 179, 162, 0)');
-
-      ctx.fillStyle = beamGrad;
-      ctx.beginPath();
-      ctx.moveTo(player.x, player.y);
-      ctx.arc(player.x, player.y, beamLength, angle - spread, angle + spread);
-      ctx.closePath();
-      ctx.fill();
-    }
-
     _drawVignette() {
       const { ctx } = this;
       const { CANVAS_WIDTH, CANVAS_HEIGHT } = CONFIG;
@@ -638,7 +1015,7 @@
 
       const vignette = ctx.createRadialGradient(cx, cy, CANVAS_HEIGHT * 0.28, cx, cy, CANVAS_WIDTH * 0.68);
       vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      vignette.addColorStop(1, 'rgba(3, 5, 5, 0.84)');
+      vignette.addColorStop(1, 'rgba(2, 4, 6, 0.82)');
 
       ctx.fillStyle = vignette;
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
