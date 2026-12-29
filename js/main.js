@@ -8,10 +8,6 @@
     'panel-credits': { eyebrow: 'PERSONNEL ARCHIVE', title: 'CREDITS' },
   };
 
-  /**
-   * Loads persisted settings with safe fallback to defaults.
-   * @returns {typeof CONFIG.DEFAULT_SETTINGS}
-   */
   function loadSettings() {
     try {
       const raw = window.localStorage.getItem(CONFIG.STORAGE_KEY);
@@ -22,16 +18,19 @@
     }
   }
 
-  /**
-   * Persists settings safely to localStorage.
-   * @param {typeof CONFIG.DEFAULT_SETTINGS} settings
-   */
   function saveSettings(settings) {
     try {
       window.localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(settings));
     } catch {
       // Ignore storage errors in restricted contexts
     }
+  }
+
+  function formatTime(seconds) {
+    const total = Math.max(0, Math.floor(seconds));
+    const mins = String(Math.floor(total / 60)).padStart(2, '0');
+    const secs = String(total % 60).padStart(2, '0');
+    return `${mins}:${secs}`;
   }
 
   /**
@@ -45,13 +44,28 @@
     const hudStatus = document.getElementById('hud-status');
     const hudFps = document.getElementById('hud-fps');
     const hudStaminaFill = document.getElementById('hud-stamina-fill');
+    const missionHud = document.getElementById('mission-hud');
+    const hudObjective = document.getElementById('hud-objective');
+    const hudTutorial = document.getElementById('hud-tutorial');
+    const hudToast = document.getElementById('hud-toast');
+    const keyBadgeLab = document.getElementById('key-badge-lab');
+    const keyBadgeExit = document.getElementById('key-badge-exit');
+
     const titleScreen = document.getElementById('title-screen');
     const pauseScreen = document.getElementById('pause-screen');
+    const completeScreen = document.getElementById('level-complete-screen');
+
+    const statTime = document.getElementById('stat-time');
+    const statKeys = document.getElementById('stat-keys');
+    const statDoors = document.getElementById('stat-doors');
+    const statClues = document.getElementById('stat-clues');
 
     const playButton = document.getElementById('btn-play');
     const pauseButton = document.getElementById('btn-pause');
     const resumeButton = document.getElementById('btn-resume');
     const restartButton = document.getElementById('btn-restart');
+    const replayButton = document.getElementById('btn-replay');
+    const completeMenuButton = document.getElementById('btn-complete-menu');
 
     const menuModal = document.getElementById('menu-modal');
     const menuModalEyebrow = document.getElementById('menu-modal-eyebrow');
@@ -75,7 +89,7 @@
     let isEntering = false;
     let activePanelId = null;
     let settings = loadSettings();
-    let activeRoomName = 'MAIN CORRIDOR';
+    let activeRoomName = 'ABANDONED ENTRANCE';
 
     const closePanel = () => {
       activePanelId = null;
@@ -107,7 +121,13 @@
 
       titleScreen?.classList.toggle('hidden', mode !== GAME_STATES.TITLE);
       pauseScreen?.classList.toggle('hidden', mode !== GAME_STATES.PAUSED);
-      hud?.classList.toggle('hidden', mode === GAME_STATES.TITLE);
+      completeScreen?.classList.toggle('hidden', mode !== GAME_STATES.LEVEL_COMPLETE);
+      hud?.classList.toggle('hidden', mode === GAME_STATES.TITLE || mode === GAME_STATES.LEVEL_COMPLETE);
+      missionHud?.classList.toggle('hidden', mode !== GAME_STATES.PLAYING);
+
+      if (mode !== GAME_STATES.PLAYING) {
+        hudToast?.classList.add('hidden');
+      }
 
       if (hudStatus) {
         hudStatus.textContent = mode === GAME_STATES.PAUSED ? 'PAUSED' : activeRoomName;
@@ -126,6 +146,22 @@
         if (!hudStaminaFill) return;
         hudStaminaFill.style.width = `${Math.round(stamina)}%`;
         hudStaminaFill.classList.toggle('is-exhausted', exhausted);
+      },
+      onProgressUpdate: ({ objective, tutorial, hasLabKey, hasExitKey, toast }) => {
+        if (hudObjective) hudObjective.textContent = objective;
+        if (hudTutorial) hudTutorial.textContent = tutorial;
+        keyBadgeLab?.classList.toggle('is-collected', hasLabKey);
+        keyBadgeExit?.classList.toggle('is-collected', hasExitKey);
+        if (hudToast) {
+          hudToast.classList.toggle('hidden', !toast);
+          if (toast) hudToast.textContent = toast;
+        }
+      },
+      onLevelComplete: (summary) => {
+        if (statTime) statTime.textContent = formatTime(summary.playTime);
+        if (statKeys) statKeys.textContent = `${summary.keysFound} / ${summary.totalKeys}`;
+        if (statDoors) statDoors.textContent = String(summary.doorsUnlocked);
+        if (statClues) statClues.textContent = `${summary.cluesInspected} / ${summary.totalClues}`;
       },
       onFpsUpdate: (fps) => {
         if (hudFps) {
@@ -175,6 +211,8 @@
     pauseButton?.addEventListener('click', () => game.togglePause());
     resumeButton?.addEventListener('click', () => game.togglePause());
     restartButton?.addEventListener('click', () => game.reset());
+    replayButton?.addEventListener('click', () => game.replayLevel());
+    completeMenuButton?.addEventListener('click', () => game.reset());
 
     panelButtons.forEach((button) => {
       button.addEventListener('click', () => {

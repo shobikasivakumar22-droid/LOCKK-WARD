@@ -17,7 +17,7 @@
 
   /**
    * 2D player controller handling smooth WASD/Arrow movement, boundaries,
-   * directional animations, stamina, and responsive door controls.
+   * directional animations, stamina, keys, interactive objects, and level exit.
    */
   class Player {
     /**
@@ -52,17 +52,27 @@
       this.stepTimer = 0;
       this.footsteps = [];
 
-      // Interaction & prompt feedback
+      // Level 1 progression & interaction state
+      this.keysCollected = new Set();
+      this.inspectedIds = new Set();
+      this.doorsUnlocked = 0;
+      this.hasMoved = false;
+      this.hasAimed = false;
+      this.levelCompleted = false;
+
       this.nearbyDoor = null;
+      this.nearbyInteractable = null;
       this.interactionPrompt = '';
       this.alertTimer = 0;
       this.alertText = '';
+      this.toastMessage = '';
+      this.toastTimer = 0;
 
       this._fallbackCollision = new CollisionSystem();
     }
 
     /**
-     * Advances movement, boundary collisions, directional animation, and controls.
+     * Advances movement, boundary collisions, directional animation, and Level 1 interactions.
      * @param {number} dt
      * @param {object} input
      * @param {{ x: number, y: number }} aimTarget
@@ -72,6 +82,8 @@
     update(dt, input, aimTarget, environment, collisionSystem = this._fallbackCollision) {
       const move = input.getMovementVector();
       this.isMoving = move.active;
+      if (move.active) this.hasMoved = true;
+      if (input.pointer.active) this.hasAimed = true;
 
       // Sprint stamina management with exhaustion hysteresis
       const wantsSprint = this.isMoving && input.isSprinting();
@@ -99,7 +111,6 @@
       const targetVx = move.active ? move.x * targetSpeed : 0;
       const targetVy = move.active ? move.y * targetSpeed : 0;
 
-      // Responsive acceleration & crisp braking
       const accelRate = move.active ? 18 : 22;
       const blend = 1 - Math.exp(-accelRate * dt);
       this.vx += (targetVx - this.vx) * blend;
@@ -110,7 +121,6 @@
         this.vy = 0;
       }
 
-      // Accurate sub-stepped collision detection & smooth sliding
       const result = collisionSystem.moveAndSlide(this, dt, environment);
       this.hitBoundary = result.collided;
 
@@ -118,7 +128,6 @@
         this.moveAngle = Math.atan2(move.y, move.x);
       }
 
-      // Smoothly rotate facing toward pointer or keyboard movement direction
       const targetAngle = input.pointer.active
         ? Math.atan2(aimTarget.y - this.y, aimTarget.x - this.x)
         : move.active
@@ -128,7 +137,6 @@
       const turnFactor = 1 - Math.exp(-20 * dt);
       this.facingAngle = lerpAngle(this.facingAngle, targetAngle, turnFactor);
 
-      // Compute directional walk cycle, forward/backward stride sign, and lateral lean
       const actualSpeed = Math.hypot(this.vx, this.vy);
       if (actualSpeed > 12) {
         const moveHeading = Math.atan2(this.vy, this.vx);
@@ -156,41 +164,111 @@
       }
 
       this._updateFootsteps(dt);
-      this._updateNearbyDoor(environment);
+      this._collectNearbyKeys(environment);
+      this._updateNearbyTargets(environment);
 
       if (this.alertTimer > 0) {
         this.alertTimer = Math.max(0, this.alertTimer - dt);
       }
+      if (this.toastTimer > 0) {
+        this.toastTimer = Math.max(0, this.toastTimer - dt);
+      }
 
       if (input.consumePress('KeyE') || input.consumePress('Space')) {
-        this._interactWithDoor(collisionSystem);
+        this._handleInteract(collisionSystem);
+      }
+
+      // Check extraction zone arrival inside Exit Airlock
+      if (environment.exitZone) {
+        const distToExit = Math.hypot(
+          this.x - environment.exitZone.x,
+          this.y - environment.exitZone.y
+        );
+        if (distToExit <= environment.exitZone.radius) {
+          this.levelCompleted = true;
+        }
       }
     }
 
-    _updateNearbyDoor(environment) {
-      let closest = null;
-      let closestDist = 54;
+    _collectNearbyKeys(environment) {
+      for (const key of environment.keys) {
+        if (key.collected) continue;
+        if (Math.hypot(this.x - key.x, this.y - key.y) <= 28) {
+          key.collected = true;
+          this.keysCollected.add(key.id);
+          this._showToast(`ACQUIRED: ${key.name}`);
+        }
+      }
+    }
+
+    _updateNearbyTargets(environment) {
+      let closestDoor = null;
+      let closestDoorDist = 54;
 
       for (const door of environment.doors) {
         const cx = door.orientation === 'h' ? door.x + door.length * 0.5 : door.x;
         const cy = door.orientation === 'h' ? door.y : door.y + door.length * 0.5;
         const dist = Math.hypot(this.x - cx, this.y - cy);
-        if (dist < closestDist) {
-          closestDist = dist;
-          closest = door;
+        if (dist < closestDoorDist) {
+          closestDoorDist = dist;
+          closestDoor = door;
         }
       }
 
-      this.nearbyDoor = closest;
-      if (!closest) {
-        this.interactionPrompt = '';
-      } else if (closest.state === 'locked') {
-        this.interactionPrompt = 'LOCKED DOOR — CLEARANCE REQUIRED';
-      } else if (closest.state === 'closed') {
-        this.interactionPrompt = '[E / SPACE] OPEN DOOR';
-      } else {
-        this.interactionPrompt = '[E / SPACE] CLOSE DOOR';
+      let closestItem = null;
+      let closestItemDist = 50;
+
+      for (const item of environment.interactables) {
+        const dist = Math.hypot(this.x - item.x, this.y - item.y);
+        if (dist < closestItemDist) {
+          closestItemDist = dist;
+          closestItem = item;
+        }
       }
+
+      this.nearbyDoor = null;
+      this.nearbyInteractable = null;
+
+      if (closestItem && closestItemDist <= closestDoorDist) {
+        this.nearbyInteractable = closestItem;
+        const verb = closestItem.type === 'medkit' ? 'USE' : 'INSPECT';
+        this.interactionPrompt = `[E / SPACE] ${verb} ${closestItem.label}`;
+        return;
+      }
+
+      if (closestDoor) {
+        this.nearbyDoor = closestDoor;
+        if (closestDoor.state === 'locked') {
+          if (closestDoor.requiredKey && this.keysCollected.has(closestDoor.requiredKey)) {
+            this.interactionPrompt = `[E / SPACE] UNLOCK (${closestDoor.requiredKeyName})`;
+          } else {
+            this.interactionPrompt = closestDoor.lockMessage || 'LOCKED DOOR — CLEARANCE REQUIRED';
+          }
+        } else if (closestDoor.state === 'closed') {
+          this.interactionPrompt = '[E / SPACE] OPEN DOOR';
+        } else {
+          this.interactionPrompt = '[E / SPACE] CLOSE DOOR';
+        }
+        return;
+      }
+
+      this.interactionPrompt = '';
+    }
+
+    _handleInteract(collisionSystem) {
+      if (this.nearbyInteractable) {
+        const item = this.nearbyInteractable;
+        if (item.type === 'medkit' && !item.inspected) {
+          this.stamina = this.maxStamina;
+          this.exhausted = false;
+        }
+        item.inspected = true;
+        this.inspectedIds.add(item.id);
+        this._showToast(item.message, 4.5);
+        return;
+      }
+
+      this._interactWithDoor(collisionSystem);
     }
 
     _interactWithDoor(collisionSystem) {
@@ -198,8 +276,17 @@
       if (!door) return;
 
       if (door.state === 'locked') {
-        this.alertText = 'ACCESS DENIED — DOOR LOCKED';
-        this.alertTimer = 1.4;
+        if (door.requiredKey && this.keysCollected.has(door.requiredKey)) {
+          door.state = 'open';
+          door.openAngle = door.orientation === 'h' ? -0.95 : 0.95;
+          door.angle = door.openAngle;
+          this.doorsUnlocked += 1;
+          this._showToast(`DOOR UNLOCKED WITH ${door.requiredKeyName}`, 3.0);
+          return;
+        }
+
+        this.alertText = door.lockMessage || 'ACCESS DENIED — DOOR LOCKED';
+        this.alertTimer = 1.6;
         return;
       }
 
@@ -211,7 +298,6 @@
         door.state = 'open';
         door.angle = door.openAngle;
       } else {
-        // Prevent closing a door onto the player
         const box =
           door.orientation === 'h'
             ? { x: door.x, y: door.y - 6, w: door.length, h: 12 }
@@ -224,6 +310,11 @@
         door.state = 'closed';
         door.angle = 0;
       }
+    }
+
+    _showToast(message, duration = 3.5) {
+      this.toastMessage = message;
+      this.toastTimer = duration;
     }
 
     _spawnFootstep() {

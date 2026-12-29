@@ -18,10 +18,14 @@
       <!-- Minimal HUD -->
       <header id="hud" class="hud hidden" aria-live="polite">
         <div class="hud-left">
-          <span class="hud-tag">WARD B // SECTOR 04</span>
-          <span id="hud-status" class="hud-status">ONLINE</span>
+          <span class="hud-tag">LVL 1 · ABANDONED ENTRANCE</span>
+          <span id="hud-status" class="hud-status">ABANDONED ENTRANCE</span>
         </div>
         <div class="hud-right">
+          <div class="hud-keys" aria-label="Collected Keys">
+            <span id="key-badge-lab" class="key-badge key-badge--cyan">LAB CARD</span>
+            <span id="key-badge-exit" class="key-badge key-badge--gold">EXIT KEY</span>
+          </div>
           <div class="stamina-wrap" title="Sprint Stamina (Shift)">
             <span class="stamina-label">STAMINA</span>
             <div class="stamina-track">
@@ -32,6 +36,21 @@
           <button id="btn-pause" class="btn-icon" type="button" title="Pause (Esc / P)">II</button>
         </div>
       </header>
+
+      <!-- Level 1 Objective & Tutorial Panel -->
+      <aside id="mission-hud" class="mission-hud hidden" aria-label="Level 1 Objectives and Tutorial">
+        <div class="mission-block">
+          <span class="mission-label">OBJECTIVE</span>
+          <p id="hud-objective" class="mission-text">Search the Nurse Station for the Lab Keycard.</p>
+        </div>
+        <div id="tutorial-block" class="mission-block mission-block--tutorial">
+          <span class="mission-label">TUTORIAL</span>
+          <p id="hud-tutorial" class="mission-text">Use WASD or Arrow Keys to move · Hold Shift to sprint.</p>
+        </div>
+      </aside>
+
+      <!-- Level 1 Narrative / Pickup Toast -->
+      <div id="hud-toast" class="hud-toast hidden" role="status" aria-live="polite"></div>
 
       <!-- Main Menu / Horror Homepage -->
       <section id="title-screen" class="title-screen" aria-label="Locked Ward Main Menu">
@@ -203,6 +222,39 @@
           <div class="actions">
             <button id="btn-resume" class="btn-primary" type="button">Resume</button>
             <button id="btn-restart" class="btn-secondary" type="button">Return to Title</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level 1 Completion Screen -->
+      <section id="level-complete-screen" class="overlay hidden" aria-label="Level 1 Completed">
+        <div class="overlay-card overlay-card--complete">
+          <p class="eyebrow eyebrow--success">SECTOR 04 // LEVEL 1 CLEARED</p>
+          <h2 class="overlay-title">ABANDONED ENTRANCE ESCAPED</h2>
+          <p class="complete-subtitle">
+            You bypassed the emergency lockdown and reached the Exit Airlock extraction lift.
+          </p>
+          <div class="complete-stats">
+            <div class="stat-box">
+              <span class="stat-label">CLEAR TIME</span>
+              <span id="stat-time" class="stat-value">00:00</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">KEYS FOUND</span>
+              <span id="stat-keys" class="stat-value">2 / 2</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">DOORS UNLOCKED</span>
+              <span id="stat-doors" class="stat-value">2</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">CLUES INSPECTED</span>
+              <span id="stat-clues" class="stat-value">0 / 4</span>
+            </div>
+          </div>
+          <div class="actions">
+            <button id="btn-replay" class="btn-primary" type="button">Replay Level 1</button>
+            <button id="btn-complete-menu" class="btn-secondary" type="button">Main Menu</button>
           </div>
         </div>
       </section>

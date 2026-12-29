@@ -179,6 +179,157 @@ body {
   box-shadow: 0 0 8px var(--neon-crimson-soft);
 }
 
+/* Key Inventory Badges */
+.hud-keys {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.key-badge {
+  padding: 0.16rem 0.48rem;
+  border-radius: 3px;
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  color: rgba(148, 163, 184, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(8, 14, 16, 0.78);
+  transition: color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.key-badge--cyan.is-collected {
+  color: #e6fff7;
+  border-color: var(--neon-cyan);
+  background: rgba(0, 245, 184, 0.18);
+  box-shadow: 0 0 12px var(--neon-cyan-soft);
+}
+
+.key-badge--gold.is-collected {
+  color: #fef3c7;
+  border-color: #fbbf24;
+  background: rgba(251, 191, 36, 0.2);
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.45);
+}
+
+/* Objective & Tutorial HUD */
+.mission-hud {
+  position: absolute;
+  top: 3rem;
+  left: 1rem;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  max-width: 340px;
+  pointer-events: none;
+}
+
+.mission-block {
+  padding: 0.55rem 0.75rem;
+  border-left: 2px solid var(--neon-cyan);
+  border-radius: 0 4px 4px 0;
+  background: rgba(5, 10, 12, 0.78);
+  backdrop-filter: blur(3px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.mission-block--tutorial {
+  border-left-color: #fbbf24;
+}
+
+.mission-label {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.63rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--neon-cyan);
+  margin-bottom: 0.2rem;
+}
+
+.mission-block--tutorial .mission-label {
+  color: #fbbf24;
+}
+
+.mission-text {
+  font-size: 0.76rem;
+  line-height: 1.38;
+  color: #d7e6df;
+}
+
+/* Narrative / Inspection Toast */
+.hud-toast {
+  position: absolute;
+  top: 3rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  max-width: min(86%, 600px);
+  padding: 0.55rem 1rem;
+  border: 1px solid rgba(0, 245, 184, 0.55);
+  border-radius: 4px;
+  background: rgba(5, 11, 14, 0.9);
+  color: #e6f7f0;
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-align: center;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.75), 0 0 14px var(--neon-cyan-soft);
+  pointer-events: none;
+}
+
+/* Level Complete Card */
+.overlay-card--complete {
+  width: min(100%, 540px);
+  border-color: rgba(0, 245, 184, 0.48);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.9),
+    0 0 36px rgba(0, 245, 184, 0.18);
+}
+
+.eyebrow--success {
+  color: var(--neon-cyan);
+  text-shadow: 0 0 10px var(--neon-cyan-soft);
+}
+
+.complete-subtitle {
+  color: #b7ccc4;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  margin: -0.6rem auto 1.35rem;
+}
+
+.complete-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin-bottom: 1.5rem;
+}
+
+.stat-box {
+  padding: 0.75rem;
+  border: 1px solid rgba(0, 245, 184, 0.22);
+  border-radius: 4px;
+  background: rgba(5, 12, 14, 0.8);
+}
+
+.stat-label {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  margin-bottom: 0.25rem;
+}
+
+.stat-value {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--neon-cyan);
+  text-shadow: 0 0 10px var(--neon-cyan-soft);
+}
+
 .btn-icon {
   pointer-events: auto;
   background: rgba(10, 18, 18, 0.85);

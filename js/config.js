@@ -38,5 +38,6 @@
     TITLE: 'TITLE',
     PLAYING: 'PLAYING',
     PAUSED: 'PAUSED',
+    LEVEL_COMPLETE: 'LEVEL_COMPLETE',
   });
 })();

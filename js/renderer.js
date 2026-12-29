@@ -68,8 +68,11 @@
 
       this._drawRooms(env.rooms);
       this._drawDecorations(env.decorations);
+      this._drawExitZone(env.exitZone, state.player.keysCollected, state.elapsedTime);
       this._drawWindowMoonlight(env.windows);
       this._drawProps(env.props, state.elapsedTime);
+      this._drawInteractables(env.interactables, state.elapsedTime);
+      this._drawKeys(env.keys, state.elapsedTime);
       this._drawAmbientLights(env.lights, state.elapsedTime, state.flickerEnabled);
       this._drawDarknessAndShadows(state, env);
       this._drawWalls(env.walls);
@@ -141,7 +144,13 @@
       const { ctx } = this;
 
       for (const item of decorations) {
-        if (item.type === 'stain') {
+        if (item.type === 'welcome-mat') {
+          ctx.fillStyle = '#153835';
+          ctx.strokeStyle = 'rgba(0, 245, 184, 0.35)';
+          ctx.lineWidth = 1.5;
+          ctx.fillRect(item.x, item.y, item.w, item.h);
+          ctx.strokeRect(item.x, item.y, item.w, item.h);
+        } else if (item.type === 'stain') {
           ctx.fillStyle = item.color;
           ctx.beginPath();
           ctx.ellipse(item.x, item.y, item.rx, item.ry, 0.25, 0, Math.PI * 2);
@@ -642,16 +651,139 @@
         // Pulsing lock LED for sealed doors
         if (door.state === 'locked') {
           const pulse = 0.55 + 0.45 * Math.sin(elapsedTime * 4);
-          ctx.fillStyle = '#ff2a55';
+          ctx.fillStyle = door.lockColor || '#ff2a55';
           ctx.globalAlpha = pulse;
           ctx.beginPath();
-          ctx.arc(door.length * 0.5, 0, 3.8, 0, Math.PI * 2);
+          ctx.arc(door.length * 0.5, 0, 4.2, 0, Math.PI * 2);
           ctx.fill();
           ctx.globalAlpha = 1;
         }
 
         ctx.restore();
       }
+    }
+
+    _drawKeys(keys, elapsedTime) {
+      const { ctx } = this;
+
+      for (const key of keys) {
+        if (key.collected) continue;
+        const bob = Math.sin(elapsedTime * 3.4 + key.x) * 2.5;
+        const pulse = 0.65 + 0.35 * Math.sin(elapsedTime * 4.5);
+
+        ctx.save();
+        ctx.translate(key.x, key.y + bob);
+
+        // Ambient beacon ring
+        const glow = ctx.createRadialGradient(0, 0, 3, 0, 0, 24);
+        glow.addColorStop(0, key.color);
+        glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.globalAlpha = 0.32 * pulse;
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 24, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = key.color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 12 + pulse * 2.5, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Keycard / key emblem
+        ctx.fillStyle = key.color;
+        if (key.id === 'key-lab') {
+          ctx.fillRect(-7, -5, 14, 10);
+          ctx.fillStyle = '#071214';
+          ctx.fillRect(-5, -2, 10, 2.5);
+        } else {
+          ctx.beginPath();
+          ctx.arc(-4, 0, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillRect(0, -1.6, 9, 3.2);
+          ctx.fillRect(6, 1.5, 2.5, 3);
+        }
+
+        ctx.restore();
+      }
+    }
+
+    _drawInteractables(interactables, elapsedTime) {
+      const { ctx } = this;
+
+      for (const item of interactables) {
+        const pulse = item.inspected ? 0.35 : 0.7 + 0.3 * Math.sin(elapsedTime * 3.2 + item.x);
+        ctx.save();
+        ctx.translate(item.x, item.y);
+
+        ctx.strokeStyle = item.color;
+        ctx.globalAlpha = pulse;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 11, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        if (item.type === 'note') {
+          ctx.fillStyle = '#d9e7e0';
+          ctx.fillRect(-5, -6.5, 10, 13);
+          ctx.fillStyle = item.color;
+          ctx.fillRect(-3, -4, 6, 2);
+          ctx.fillStyle = '#385252';
+          ctx.fillRect(-3, 0, 6, 1.5);
+          ctx.fillRect(-3, 3, 4, 1.5);
+        } else if (item.type === 'terminal') {
+          ctx.fillStyle = '#152026';
+          ctx.strokeStyle = item.color;
+          ctx.fillRect(-7, -6, 14, 12);
+          ctx.strokeRect(-7, -6, 14, 12);
+          ctx.fillStyle = item.color;
+          ctx.fillRect(-4, -3, 8, 5);
+        } else if (item.type === 'medkit') {
+          ctx.fillStyle = item.inspected ? '#263822' : '#3b6626';
+          ctx.strokeStyle = item.color;
+          ctx.fillRect(-7, -6, 14, 12);
+          ctx.strokeRect(-7, -6, 14, 12);
+          ctx.fillStyle = '#ecfccb';
+          ctx.fillRect(-1.5, -4, 3, 8);
+          ctx.fillRect(-4, -1.5, 8, 3);
+        }
+
+        ctx.restore();
+      }
+    }
+
+    _drawExitZone(exitZone, keysCollected, elapsedTime) {
+      if (!exitZone) return;
+      const { ctx } = this;
+      const unlocked = keysCollected.has('key-exit');
+      const pulse = 0.55 + 0.45 * Math.sin(elapsedTime * 3.5);
+      const color = unlocked ? '#00f5b8' : '#ef4444';
+
+      ctx.save();
+      ctx.translate(exitZone.x, exitZone.y);
+
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.45 + 0.35 * pulse;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, exitZone.radius - 4 + pulse * 4, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = unlocked ? 'rgba(0, 245, 184, 0.16)' : 'rgba(239, 68, 68, 0.12)';
+      ctx.beginPath();
+      ctx.arc(0, 0, exitZone.radius - 6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = color;
+      ctx.font = 'bold 10px "Courier New", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(unlocked ? 'EXIT OPEN' : 'LOCKED', 0, 0);
+
+      ctx.restore();
     }
 
     /**

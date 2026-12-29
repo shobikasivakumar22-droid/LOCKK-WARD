@@ -27,7 +27,7 @@
       this.lastTimestamp = 0;
       this.fpsAccumulator = 0;
       this.frameCount = 0;
-      this.currentRoomName = 'MAIN CORRIDOR';
+      this.currentRoomName = 'ABANDONED ENTRANCE';
       this.settings = { ...CONFIG.DEFAULT_SETTINGS };
 
       this.state = this._createInitialState();
@@ -46,19 +46,20 @@
       return {
         mode: GAME_STATES.TITLE,
         elapsedTime: 0,
+        playTime: 0,
         lampIntensity: 1,
         flickerEnabled: this.settings.flicker,
         flashlightIntensity: this.settings.flashlightIntensity,
         environment,
         wardBounds,
         player: new Player({
-          x: 490,
-          y: 362,
+          x: environment.spawn.x,
+          y: environment.spawn.y,
           radius: 13,
         }),
         aimTarget: {
-          x: 680,
-          y: 260,
+          x: 340,
+          y: 362,
         },
         dustMotes: this._createDustMotes(wardBounds),
       };
@@ -105,6 +106,17 @@
       this.hooks.onStateChange?.(this.state.mode);
       this.hooks.onStaminaUpdate?.(this.state.player.stamina, this.state.player.exhausted);
       this._syncCurrentRoom(true);
+      this._emitProgress();
+    }
+
+    /**
+     * Restarts Level 1 directly into active play.
+     */
+    replayLevel() {
+      this.input.reset();
+      this.currentRoomName = 'ABANDONED ENTRANCE';
+      this.state = this._createInitialState();
+      this.start();
     }
 
     /**
@@ -137,7 +149,7 @@
      */
     reset() {
       this.input.reset();
-      this.currentRoomName = 'MAIN CORRIDOR';
+      this.currentRoomName = 'ABANDONED ENTRANCE';
       this.state = this._createInitialState();
       this.hooks.onStateChange?.(this.state.mode);
       this.hooks.onRoomChange?.(this.currentRoomName);
@@ -193,6 +205,7 @@
       }
 
       if (this.state.mode === GAME_STATES.PLAYING) {
+        this.state.playTime += dt;
         this.state.player.update(
           dt,
           this.input,
@@ -202,7 +215,22 @@
         );
         this._syncCurrentRoom(false);
         this.hooks.onStaminaUpdate?.(this.state.player.stamina, this.state.player.exhausted);
+        this._emitProgress();
         this.input.endFrame();
+
+        if (this.state.player.levelCompleted) {
+          this.state.mode = GAME_STATES.LEVEL_COMPLETE;
+          this.input.reset();
+          this.hooks.onLevelComplete?.({
+            playTime: this.state.playTime,
+            keysFound: this.state.player.keysCollected.size,
+            totalKeys: this.state.environment.keys.length,
+            doorsUnlocked: this.state.player.doorsUnlocked,
+            cluesInspected: this.state.player.inspectedIds.size,
+            totalClues: this.state.environment.interactables.length,
+          });
+          this.hooks.onStateChange?.(this.state.mode);
+        }
       }
 
       // Aim flashlight/parallax toward pointer, or follow player facing / title sweep when pointer is inactive
@@ -246,6 +274,40 @@
         this.currentRoomName = detected;
         this.hooks.onRoomChange?.(detected);
       }
+    }
+
+    _emitProgress() {
+      const { player, environment } = this.state;
+      const hasLabKey = player.keysCollected.has('key-lab');
+      const hasExitKey = player.keysCollected.has('key-exit');
+      const exitDoor = environment.doors.find((d) => d.id === 'door-exit-entry');
+      const exitUnlocked = exitDoor && exitDoor.state !== 'locked';
+
+      let objective = 'Search the Nurse Station (North) for the Lab Keycard.';
+      if (hasLabKey && !hasExitKey) {
+        objective = 'Unlock Med Lab (North-East) and retrieve the Exit Override Key.';
+      } else if (hasExitKey && !exitUnlocked) {
+        objective = 'Unlock the Exit Airlock (South-East) using the Exit Override Key.';
+      } else if (exitUnlocked) {
+        objective = 'Step onto the Extraction Lift inside the Exit Airlock to escape.';
+      }
+
+      let tutorial = 'Use WASD or Arrow Keys to move · Hold Shift to sprint.';
+      if (player.hasMoved && !player.hasAimed) {
+        tutorial = 'Move your Mouse to aim the flashlight beam around dark corners.';
+      } else if (player.hasMoved && player.inspectedIds.size === 0 && !hasLabKey) {
+        tutorial = 'Press E or Space near glowing notices, terminals, and doors to interact.';
+      } else if (hasLabKey || hasExitKey) {
+        tutorial = 'Approach matching locked doors and press E or Space to unlock them.';
+      }
+
+      this.hooks.onProgressUpdate?.({
+        objective,
+        tutorial,
+        hasLabKey,
+        hasExitKey,
+        toast: player.toastTimer > 0 ? player.toastMessage : '',
+      });
     }
 
     /**
