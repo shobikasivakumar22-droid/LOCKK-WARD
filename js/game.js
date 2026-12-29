@@ -25,6 +25,7 @@
       this.lastTimestamp = 0;
       this.fpsAccumulator = 0;
       this.frameCount = 0;
+      this.settings = { ...CONFIG.DEFAULT_SETTINGS };
 
       this.state = this._createInitialState();
       this._onResize = () => this.renderer.resize();
@@ -49,6 +50,8 @@
         mode: GAME_STATES.TITLE,
         elapsedTime: 0,
         lampIntensity: 1,
+        flickerEnabled: this.settings.flicker,
+        flashlightIntensity: this.settings.flashlightIntensity,
         wardBounds,
         player: {
           x: CONFIG.CANVAS_WIDTH * 0.5,
@@ -120,6 +123,16 @@
     }
 
     /**
+     * Applies updated user settings to active state.
+     * @param {{ scanlines: boolean, flicker: boolean, flashlightIntensity: number, masterVolume: number }} nextSettings
+     */
+    updateSettings(nextSettings) {
+      this.settings = { ...this.settings, ...nextSettings };
+      this.state.flickerEnabled = this.settings.flicker;
+      this.state.flashlightIntensity = this.settings.flashlightIntensity;
+    }
+
+    /**
      * Resets world state and returns to the title screen.
      */
     reset() {
@@ -168,9 +181,13 @@
     _update(dt) {
       this.state.elapsedTime += dt;
 
-      // Subtle fluorescent flicker
-      const flickerWave = Math.sin(this.state.elapsedTime * 11) * Math.sin(this.state.elapsedTime * 3.7);
-      this.state.lampIntensity = flickerWave > 0.88 ? 0.45 : 0.92 + Math.sin(this.state.elapsedTime * 2) * 0.08;
+      // Subtle fluorescent flicker (respects reduced-flicker setting)
+      if (this.state.flickerEnabled) {
+        const flickerWave = Math.sin(this.state.elapsedTime * 11) * Math.sin(this.state.elapsedTime * 3.7);
+        this.state.lampIntensity = flickerWave > 0.88 ? 0.45 : 0.92 + Math.sin(this.state.elapsedTime * 2) * 0.08;
+      } else {
+        this.state.lampIntensity = 0.94;
+      }
 
       // Aim flashlight/parallax toward pointer, or gently sweep when idle on title screen
       if (this.input.pointer.active) {

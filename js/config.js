@@ -6,11 +6,18 @@
    */
   LockedWard.CONFIG = Object.freeze({
     GAME_TITLE: 'LOCKED WARD',
+    STORAGE_KEY: 'locked-ward-settings-v1',
     CANVAS_WIDTH: 1280,
     CANVAS_HEIGHT: 720,
     MAX_DELTA_TIME: 0.05,
     TILE_SIZE: 64,
     DUST_PARTICLE_COUNT: 36,
+    DEFAULT_SETTINGS: Object.freeze({
+      scanlines: true,
+      flicker: true,
+      flashlightIntensity: 1,
+      masterVolume: 0.8,
+    }),
     PALETTE: Object.freeze({
       VOID: '#060808',
       FLOOR_BASE: '#0e1513',

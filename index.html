@@ -8,11 +8,11 @@
 </head>
 <body>
   <main class="viewport" aria-label="Locked Ward Game">
-    <div class="game-shell">
+    <div id="game-shell" class="game-shell">
       <canvas id="game-canvas" width="1280" height="720" aria-label="Locked Ward Game Canvas"></canvas>
 
       <!-- Atmospheric screen overlays -->
-      <div class="fx-scanlines" aria-hidden="true"></div>
+      <div id="fx-scanlines" class="fx-scanlines" aria-hidden="true"></div>
       <div class="fx-vignette" aria-hidden="true"></div>
 
       <!-- Minimal HUD -->
@@ -27,8 +27,8 @@
         </div>
       </header>
 
-      <!-- Horror Homepage / Title Screen -->
-      <section id="title-screen" class="title-screen" aria-label="Locked Ward Homepage">
+      <!-- Main Menu / Horror Homepage -->
+      <section id="title-screen" class="title-screen" aria-label="Locked Ward Main Menu">
         <div class="fog-layer fog-layer-1" aria-hidden="true"></div>
         <div class="fog-layer fog-layer-2" aria-hidden="true"></div>
 
@@ -40,33 +40,154 @@
           <span class="lockdown-tag">CONTAINMENT SEALED · 02:17 AM</span>
         </div>
 
-        <div class="title-hero">
-          <p class="eyebrow">ST. JUDE PSYCHIATRIC ANNEX // ABANDONED WING</p>
-
-          <h1 class="horror-title" data-text="LOCKED WARD">
-            <span>LOCKED WARD</span>
-          </h1>
-
-          <p class="subtitle">
-            The emergency shutters dropped hours ago. Something is still breathing behind Door 4B.
-          </p>
-
-          <div class="actions">
-            <button id="btn-start" class="btn-start" type="button">
-              <span class="btn-start-label">Start Game</span>
-            </button>
+        <div class="menu-layout">
+          <div class="title-brand">
+            <p class="eyebrow">ST. JUDE PSYCHIATRIC ANNEX // FLOOR 04</p>
+            <h1 class="horror-title" data-text="LOCKED WARD">
+              <span>LOCKED WARD</span>
+            </h1>
+            <p class="subtitle">
+              The emergency shutters dropped hours ago. Keep your beam steady—something is still breathing behind Door 4B.
+            </p>
           </div>
+
+          <nav class="main-menu" aria-label="Main Menu">
+            <button id="btn-play" class="menu-btn menu-btn--primary" type="button">
+              <span class="menu-btn-index">01</span>
+              <span class="menu-btn-label">Play</span>
+              <span class="menu-btn-arrow" aria-hidden="true">&rarr;</span>
+            </button>
+
+            <button id="btn-instruction" class="menu-btn" type="button" data-panel="panel-instruction">
+              <span class="menu-btn-index">02</span>
+              <span class="menu-btn-label">Instruction</span>
+              <span class="menu-btn-arrow" aria-hidden="true">+</span>
+            </button>
+
+            <button id="btn-settings" class="menu-btn" type="button" data-panel="panel-settings">
+              <span class="menu-btn-index">03</span>
+              <span class="menu-btn-label">Settings</span>
+              <span class="menu-btn-arrow" aria-hidden="true">+</span>
+            </button>
+
+            <button id="btn-credits" class="menu-btn" type="button" data-panel="panel-credits">
+              <span class="menu-btn-index">04</span>
+              <span class="menu-btn-label">Credits</span>
+              <span class="menu-btn-arrow" aria-hidden="true">+</span>
+            </button>
+          </nav>
         </div>
 
         <footer class="title-footer">
           <p class="controls-hint">
+            <span><kbd>Enter</kbd> Play</span>
             <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span>
             <span><kbd>Mouse</kbd> Aim Flashlight</span>
-            <span><kbd>Esc</kbd> Pause</span>
-            <span><kbd>Enter</kbd> Start</span>
+            <span><kbd>Esc</kbd> Pause / Back</span>
           </p>
         </footer>
       </section>
+
+      <!-- Menu Sub-Panels Modal Backdrop -->
+      <div id="menu-modal" class="menu-modal hidden" role="dialog" aria-modal="true" aria-labelledby="menu-modal-title">
+        <div class="menu-panel">
+          <div class="menu-panel-header">
+            <div>
+              <p id="menu-modal-eyebrow" class="eyebrow">ARCHIVE DOSSIER</p>
+              <h2 id="menu-modal-title" class="panel-title">INSTRUCTION</h2>
+            </div>
+            <button id="btn-close-panel" class="btn-close" type="button" aria-label="Close panel">&times;</button>
+          </div>
+
+          <!-- Instruction Panel -->
+          <div id="panel-instruction" class="panel-body hidden">
+            <p class="panel-lead">
+              You are trapped inside Sector 04 after an emergency lockdown. Conserve awareness, watch the flickering corridors, and locate a way through the sealed ward doors.
+            </p>
+            <div class="instruction-grid">
+              <div class="instruction-item">
+                <span class="instruction-key">W A S D / ARROWS</span>
+                <span class="instruction-desc">Navigate through the ward rooms and hallways.</span>
+              </div>
+              <div class="instruction-item">
+                <span class="instruction-key">MOUSE POINTER</span>
+                <span class="instruction-desc">Sweep your flashlight beam across dark corners.</span>
+              </div>
+              <div class="instruction-item">
+                <span class="instruction-key">E / SPACE</span>
+                <span class="instruction-desc">Inspect objects, keycards, and locked doors.</span>
+              </div>
+              <div class="instruction-item">
+                <span class="instruction-key">ESC / P</span>
+                <span class="instruction-desc">Pause simulation or close open menu panels.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Settings Panel -->
+          <div id="panel-settings" class="panel-body hidden">
+            <div class="settings-list">
+              <label class="setting-row" for="setting-scanlines">
+                <span class="setting-info">
+                  <span class="setting-name">CRT Scanline Overlay</span>
+                  <span class="setting-hint">Security camera monitor line filter</span>
+                </span>
+                <input id="setting-scanlines" class="neon-toggle" type="checkbox" checked />
+              </label>
+
+              <label class="setting-row" for="setting-flicker">
+                <span class="setting-info">
+                  <span class="setting-name">Horror Flicker &amp; Glitch FX</span>
+                  <span class="setting-hint">Title strobe and power-surge animations</span>
+                </span>
+                <input id="setting-flicker" class="neon-toggle" type="checkbox" checked />
+              </label>
+
+              <label class="setting-row" for="setting-flashlight">
+                <span class="setting-info">
+                  <span class="setting-name">Flashlight Brightness</span>
+                  <span id="setting-flashlight-value" class="setting-hint">100%</span>
+                </span>
+                <input id="setting-flashlight" class="neon-slider" type="range" min="50" max="150" step="10" value="100" />
+              </label>
+
+              <label class="setting-row" for="setting-volume">
+                <span class="setting-info">
+                  <span class="setting-name">Master Audio Volume</span>
+                  <span id="setting-volume-value" class="setting-hint">80%</span>
+                </span>
+                <input id="setting-volume" class="neon-slider" type="range" min="0" max="100" step="5" value="80" />
+              </label>
+            </div>
+
+            <div class="panel-actions">
+              <button id="btn-reset-settings" class="btn-secondary" type="button">Reset Defaults</button>
+            </div>
+          </div>
+
+          <!-- Credits Panel -->
+          <div id="panel-credits" class="panel-body hidden">
+            <div class="credits-list">
+              <div class="credit-entry">
+                <span class="credit-role">GAME CONCEPT &amp; DIRECTION</span>
+                <span class="credit-value">Locked Ward Project</span>
+              </div>
+              <div class="credit-entry">
+                <span class="credit-role">ENGINE &amp; CANVAS RENDERING</span>
+                <span class="credit-value">HTML5 Canvas 2D · Vanilla JavaScript</span>
+              </div>
+              <div class="credit-entry">
+                <span class="credit-role">VISUAL ATMOSPHERE &amp; UI</span>
+                <span class="credit-value">CSS3 Neon &amp; Procedural Horror Lighting</span>
+              </div>
+              <div class="credit-entry">
+                <span class="credit-role">BUILD VERSION</span>
+                <span class="credit-value">Phase 3 — Main Menu Interface</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- Pause Overlay -->
       <section id="pause-screen" class="overlay hidden" aria-label="Pause Screen">

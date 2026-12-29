@@ -1,32 +1,106 @@
 (() => {
   const LockedWard = (window.LockedWard = window.LockedWard || {});
-  const { GAME_STATES, Game } = LockedWard;
+  const { CONFIG, GAME_STATES, Game } = LockedWard;
+
+  const PANEL_META = {
+    'panel-instruction': { eyebrow: 'SURVIVAL BRIEFING', title: 'INSTRUCTION' },
+    'panel-settings': { eyebrow: 'SYSTEM CALIBRATION', title: 'SETTINGS' },
+    'panel-credits': { eyebrow: 'PERSONNEL ARCHIVE', title: 'CREDITS' },
+  };
+
+  /**
+   * Loads persisted settings with safe fallback to defaults.
+   * @returns {typeof CONFIG.DEFAULT_SETTINGS}
+   */
+  function loadSettings() {
+    try {
+      const raw = window.localStorage.getItem(CONFIG.STORAGE_KEY);
+      if (!raw) return { ...CONFIG.DEFAULT_SETTINGS };
+      return { ...CONFIG.DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    } catch {
+      return { ...CONFIG.DEFAULT_SETTINGS };
+    }
+  }
+
+  /**
+   * Persists settings safely to localStorage.
+   * @param {typeof CONFIG.DEFAULT_SETTINGS} settings
+   */
+  function saveSettings(settings) {
+    try {
+      window.localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(settings));
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+  }
 
   /**
    * Application entry point for Locked Ward.
    */
   function bootstrap() {
+    const gameShell = document.getElementById('game-shell');
     const canvas = document.getElementById('game-canvas');
+    const scanlinesEl = document.getElementById('fx-scanlines');
     const hud = document.getElementById('hud');
     const hudStatus = document.getElementById('hud-status');
     const hudFps = document.getElementById('hud-fps');
     const titleScreen = document.getElementById('title-screen');
     const pauseScreen = document.getElementById('pause-screen');
-    const startButton = document.getElementById('btn-start');
+
+    const playButton = document.getElementById('btn-play');
     const pauseButton = document.getElementById('btn-pause');
     const resumeButton = document.getElementById('btn-resume');
     const restartButton = document.getElementById('btn-restart');
+
+    const menuModal = document.getElementById('menu-modal');
+    const menuModalEyebrow = document.getElementById('menu-modal-eyebrow');
+    const menuModalTitle = document.getElementById('menu-modal-title');
+    const closePanelButton = document.getElementById('btn-close-panel');
+    const panelButtons = document.querySelectorAll('[data-panel]');
+    const panelBodies = document.querySelectorAll('.panel-body');
+
+    const scanlinesToggle = document.getElementById('setting-scanlines');
+    const flickerToggle = document.getElementById('setting-flicker');
+    const flashlightSlider = document.getElementById('setting-flashlight');
+    const flashlightValue = document.getElementById('setting-flashlight-value');
+    const volumeSlider = document.getElementById('setting-volume');
+    const volumeValue = document.getElementById('setting-volume-value');
+    const resetSettingsButton = document.getElementById('btn-reset-settings');
 
     if (!(canvas instanceof HTMLCanvasElement)) {
       throw new Error('Missing #game-canvas element.');
     }
 
     let isEntering = false;
+    let activePanelId = null;
+    let settings = loadSettings();
+
+    const closePanel = () => {
+      activePanelId = null;
+      menuModal?.classList.add('hidden');
+      panelBodies.forEach((panel) => panel.classList.add('hidden'));
+    };
+
+    const openPanel = (panelId) => {
+      const meta = PANEL_META[panelId];
+      if (!meta) return;
+
+      activePanelId = panelId;
+      if (menuModalEyebrow) menuModalEyebrow.textContent = meta.eyebrow;
+      if (menuModalTitle) menuModalTitle.textContent = meta.title;
+
+      panelBodies.forEach((panel) => {
+        panel.classList.toggle('hidden', panel.id !== panelId);
+      });
+      menuModal?.classList.remove('hidden');
+    };
 
     const syncUi = (mode) => {
       if (mode === GAME_STATES.TITLE) {
         isEntering = false;
         titleScreen?.classList.remove('is-entering');
+      } else {
+        closePanel();
       }
 
       titleScreen?.classList.toggle('hidden', mode !== GAME_STATES.TITLE);
@@ -47,8 +121,36 @@
       },
     });
 
+    const applySettings = (nextSettings) => {
+      settings = { ...nextSettings };
+      saveSettings(settings);
+      game.updateSettings(settings);
+
+      scanlinesEl?.classList.toggle('hidden', !settings.scanlines);
+      gameShell?.classList.toggle('no-flicker', !settings.flicker);
+
+      if (scanlinesToggle instanceof HTMLInputElement) {
+        scanlinesToggle.checked = settings.scanlines;
+      }
+      if (flickerToggle instanceof HTMLInputElement) {
+        flickerToggle.checked = settings.flicker;
+      }
+      if (flashlightSlider instanceof HTMLInputElement) {
+        flashlightSlider.value = String(Math.round(settings.flashlightIntensity * 100));
+      }
+      if (flashlightValue) {
+        flashlightValue.textContent = `${Math.round(settings.flashlightIntensity * 100)}%`;
+      }
+      if (volumeSlider instanceof HTMLInputElement) {
+        volumeSlider.value = String(Math.round(settings.masterVolume * 100));
+      }
+      if (volumeValue) {
+        volumeValue.textContent = `${Math.round(settings.masterVolume * 100)}%`;
+      }
+    };
+
     const enterWard = () => {
-      if (isEntering || game.state.mode !== GAME_STATES.TITLE) return;
+      if (isEntering || activePanelId || game.state.mode !== GAME_STATES.TITLE) return;
       isEntering = true;
       titleScreen?.classList.add('is-entering');
       window.setTimeout(() => {
@@ -56,18 +158,72 @@
       }, 360);
     };
 
-    startButton?.addEventListener('click', enterWard);
+    playButton?.addEventListener('click', enterWard);
     pauseButton?.addEventListener('click', () => game.togglePause());
     resumeButton?.addEventListener('click', () => game.togglePause());
     restartButton?.addEventListener('click', () => game.reset());
 
+    panelButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        const panelId = button.getAttribute('data-panel');
+        if (panelId) openPanel(panelId);
+      });
+    });
+
+    closePanelButton?.addEventListener('click', closePanel);
+    menuModal?.addEventListener('click', (event) => {
+      if (event.target === menuModal) {
+        closePanel();
+      }
+    });
+
+    scanlinesToggle?.addEventListener('change', () => {
+      if (scanlinesToggle instanceof HTMLInputElement) {
+        applySettings({ ...settings, scanlines: scanlinesToggle.checked });
+      }
+    });
+
+    flickerToggle?.addEventListener('change', () => {
+      if (flickerToggle instanceof HTMLInputElement) {
+        applySettings({ ...settings, flicker: flickerToggle.checked });
+      }
+    });
+
+    flashlightSlider?.addEventListener('input', () => {
+      if (flashlightSlider instanceof HTMLInputElement) {
+        applySettings({ ...settings, flashlightIntensity: Number(flashlightSlider.value) / 100 });
+      }
+    });
+
+    volumeSlider?.addEventListener('input', () => {
+      if (volumeSlider instanceof HTMLInputElement) {
+        applySettings({ ...settings, masterVolume: Number(volumeSlider.value) / 100 });
+      }
+    });
+
+    resetSettingsButton?.addEventListener('click', () => {
+      applySettings({ ...CONFIG.DEFAULT_SETTINGS });
+    });
+
     window.addEventListener('keydown', (event) => {
-      if (event.code === 'Enter' && !event.repeat && game.state.mode === GAME_STATES.TITLE) {
+      if (event.code === 'Escape' && activePanelId) {
+        closePanel();
+        return;
+      }
+
+      if (
+        event.code === 'Enter' &&
+        !event.repeat &&
+        !activePanelId &&
+        game.state.mode === GAME_STATES.TITLE &&
+        !(document.activeElement instanceof HTMLButtonElement && document.activeElement.hasAttribute('data-panel'))
+      ) {
         event.preventDefault();
         enterWard();
       }
     });
 
+    applySettings(settings);
     game.init();
   }
 

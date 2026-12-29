@@ -138,12 +138,13 @@
       this._drawCorridorSilhouettes(farLeft, farRight, farBottom, t);
 
       // Flickering ceiling fluorescent fixtures & floor reflections
-      this._drawCorridorLights(vpX, farTop, farBottom, t, state.lampIntensity);
+      this._drawCorridorLights(vpX, farTop, farBottom, t, state.lampIntensity, state.flickerEnabled);
 
       // Drifting ash/dust motes across the hallway
       this._drawDustMotes(state.dustMotes);
 
       // Subtle flashlight inspection beam following pointer
+      const beamScale = state.flashlightIntensity ?? 1;
       const beam = ctx.createRadialGradient(
         state.aimTarget.x,
         state.aimTarget.y,
@@ -152,8 +153,8 @@
         state.aimTarget.y,
         290
       );
-      beam.addColorStop(0, 'rgba(183, 235, 212, 0.12)');
-      beam.addColorStop(0.5, 'rgba(120, 168, 148, 0.045)');
+      beam.addColorStop(0, `rgba(183, 235, 212, ${Math.min(0.26, 0.12 * beamScale)})`);
+      beam.addColorStop(0.5, `rgba(120, 168, 148, ${Math.min(0.12, 0.045 * beamScale)})`);
       beam.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = beam;
       ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
@@ -369,7 +370,7 @@
       ctx.restore();
     }
 
-    _drawCorridorLights(vpX, farTop, farBottom, t, lampIntensity) {
+    _drawCorridorLights(vpX, farTop, farBottom, t, lampIntensity, flickerEnabled = true) {
       const { ctx } = this;
       const fixtures = [
         { y: farTop - 22, w: 68, h: 7, floorY: farBottom + 28, radius: 130, phase: 1.2 },
@@ -378,8 +379,11 @@
       ];
 
       fixtures.forEach((f, idx) => {
-        const localWave = Math.sin(t * (7.5 + idx * 3.2) + f.phase) * Math.cos(t * 2.9 + f.phase);
-        const flicker = idx === 1 ? lampIntensity : localWave > 0.84 ? 0.28 : 0.88;
+        let flicker = 0.9;
+        if (flickerEnabled) {
+          const localWave = Math.sin(t * (7.5 + idx * 3.2) + f.phase) * Math.cos(t * 2.9 + f.phase);
+          flicker = idx === 1 ? lampIntensity : localWave > 0.84 ? 0.28 : 0.88;
+        }
 
         // Tube fixture glow
         ctx.fillStyle = `rgba(190, 238, 218, ${0.72 * flicker})`;
@@ -610,11 +614,12 @@
       // Directional flashlight cone from player anchor toward aim target
       const angle = Math.atan2(aimTarget.y - player.y, aimTarget.x - player.x);
       const beamLength = mode === GAME_STATES.PLAYING ? 440 : 320;
+      const beamScale = state.flashlightIntensity ?? 1;
       const spread = 0.34;
 
       const beamGrad = ctx.createRadialGradient(player.x, player.y, 12, player.x, player.y, beamLength);
-      beamGrad.addColorStop(0, 'rgba(220, 240, 228, 0.22)');
-      beamGrad.addColorStop(0.55, 'rgba(143, 179, 162, 0.09)');
+      beamGrad.addColorStop(0, `rgba(220, 240, 228, ${Math.min(0.4, 0.22 * beamScale)})`);
+      beamGrad.addColorStop(0.55, `rgba(143, 179, 162, ${Math.min(0.2, 0.09 * beamScale)})`);
       beamGrad.addColorStop(1, 'rgba(143, 179, 162, 0)');
 
       ctx.fillStyle = beamGrad;
