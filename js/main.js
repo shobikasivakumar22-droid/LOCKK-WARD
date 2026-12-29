@@ -70,11 +70,17 @@
     const hudLevelTag = document.getElementById('hud-level-tag');
     const hudStatus = document.getElementById('hud-status');
     const hudScore = document.getElementById('hud-score');
+    const hudTimerPill = document.getElementById('hud-timer-pill');
+    const hudTimerLabel = document.getElementById('hud-timer-label');
     const hudTimer = document.getElementById('hud-timer');
     const hudFps = document.getElementById('hud-fps');
     const hudHealthFill = document.getElementById('hud-health-fill');
+    const hudHealthText = document.getElementById('hud-health-text');
     const hudBatteryFill = document.getElementById('hud-battery-fill');
+    const hudBatteryText = document.getElementById('hud-battery-text');
     const hudStaminaFill = document.getElementById('hud-stamina-fill');
+    const hudStaminaText = document.getElementById('hud-stamina-text');
+    const hudControlsChip = document.getElementById('hud-controls-chip');
     const missionHud = document.getElementById('mission-hud');
     const hudObjective = document.getElementById('hud-objective');
     const hudTutorial = document.getElementById('hud-tutorial');
@@ -259,10 +265,11 @@
       const showHud = mode === GAME_STATES.PLAYING || mode === GAME_STATES.PAUSED;
       hud?.classList.toggle('hidden', !showHud);
       missionHud?.classList.toggle('hidden', mode !== GAME_STATES.PLAYING);
+      hudControlsChip?.classList.toggle('hidden', mode !== GAME_STATES.PLAYING);
 
       if (mode !== GAME_STATES.PLAYING) {
         hudToast?.classList.add('hidden');
-        hudTimer?.classList.add('hidden');
+        hudTimerPill?.classList.add('hidden');
         dangerPulseEl?.classList.remove('is-active');
         gameShell?.classList.remove('is-brownout');
       }
@@ -289,8 +296,12 @@
         }
       },
       onHealthUpdate: (health) => {
+        const pct = Math.round(health);
         if (hudHealthFill) {
-          hudHealthFill.style.width = `${Math.round(health)}%`;
+          hudHealthFill.style.width = `${pct}%`;
+        }
+        if (hudHealthText) {
+          hudHealthText.textContent = `${pct}%`;
         }
         dangerPulseEl?.classList.toggle('is-active', health > 0 && health <= 35);
       },
@@ -298,32 +309,45 @@
         gameShell?.classList.toggle('is-brownout', Boolean(active));
       },
       onBatteryUpdate: (battery, flashlightOn) => {
-        if (!hudBatteryFill) return;
-        hudBatteryFill.style.width = `${Math.round(battery)}%`;
-        hudBatteryFill.classList.toggle('is-low', battery <= 20);
-        hudBatteryFill.classList.toggle('is-off', !flashlightOn);
+        const pct = Math.round(battery);
+        if (hudBatteryFill) {
+          hudBatteryFill.style.width = `${pct}%`;
+          hudBatteryFill.classList.toggle('is-low', battery <= 20);
+          hudBatteryFill.classList.toggle('is-off', !flashlightOn);
+        }
+        if (hudBatteryText) {
+          hudBatteryText.textContent = flashlightOn ? `${pct}%` : 'OFF';
+        }
       },
       onStaminaUpdate: (stamina, exhausted) => {
-        if (!hudStaminaFill) return;
-        hudStaminaFill.style.width = `${Math.round(stamina)}%`;
-        hudStaminaFill.classList.toggle('is-exhausted', exhausted);
+        const pct = Math.round(stamina);
+        if (hudStaminaFill) {
+          hudStaminaFill.style.width = `${pct}%`;
+          hudStaminaFill.classList.toggle('is-exhausted', exhausted);
+        }
+        if (hudStaminaText) {
+          hudStaminaText.textContent = `${pct}%`;
+        }
       },
       onScoreUpdate: (levelScore) => {
         if (hudScore) {
-          hudScore.textContent = `SCORE ${levelScore}`;
+          hudScore.textContent = String(levelScore).padStart(4, '0');
         }
       },
       onProgressUpdate: ({ objective, tutorial, timer, timerIsCountdown, timerIsCritical, keys, toast }) => {
         if (hudObjective) hudObjective.textContent = objective;
         if (hudTutorial) hudTutorial.textContent = tutorial;
 
-        if (hudTimer) {
+        if (hudTimerPill && hudTimer) {
           const hasTimer = typeof timer === 'number';
-          hudTimer.classList.toggle('hidden', !hasTimer);
+          hudTimerPill.classList.toggle('hidden', !hasTimer);
           if (hasTimer) {
             hudTimer.textContent = formatTime(timerIsCountdown ? Math.ceil(timer) : Math.floor(timer));
-            hudTimer.classList.toggle('is-elapsed', !timerIsCountdown);
-            hudTimer.classList.toggle('is-critical', Boolean(timerIsCritical));
+            hudTimerPill.classList.toggle('is-elapsed', !timerIsCountdown);
+            hudTimerPill.classList.toggle('is-critical', Boolean(timerIsCritical));
+            if (hudTimerLabel) {
+              hudTimerLabel.textContent = timerIsCountdown ? 'LIMIT' : 'TIME';
+            }
           }
         }
 

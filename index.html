@@ -26,54 +26,133 @@
         </div>
       </div>
 
-      <!-- Minimal HUD -->
+      <!-- Professional Gaming HUD -->
       <header id="hud" class="hud hidden" aria-live="polite">
-        <div class="hud-left">
-          <span id="hud-level-tag" class="hud-tag">LVL 1 · ABANDONED ENTRANCE</span>
-          <span id="hud-status" class="hud-status">ABANDONED ENTRANCE</span>
+        <!-- Left: Level & Active Location -->
+        <div class="hud-group hud-left">
+          <div class="hud-pill hud-pill--sector">
+            <span class="hud-led" aria-hidden="true"></span>
+            <svg class="hud-icon hud-icon--cyan" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91c4.59-1.15 8-5.86 8-10.91V5l-8-3zm3 11h-2v2h-2v-2H9v-2h2V9h2v2h2v2z"/>
+            </svg>
+            <div class="hud-sector-text">
+              <span id="hud-level-tag" class="hud-tag">LVL 1 · ABANDONED ENTRANCE</span>
+              <span id="hud-status" class="hud-status">ABANDONED ENTRANCE</span>
+            </div>
+          </div>
         </div>
-        <div class="hud-right">
-          <span id="hud-score" class="hud-score" title="Level Score">SCORE 0</span>
-          <span id="hud-timer" class="hud-timer hidden" title="Level Timer">00:00</span>
-          <div class="hud-keys" aria-label="Collected Keys">
-            <span id="key-badge-1" class="key-badge key-badge--cyan">LAB CARD</span>
-            <span id="key-badge-2" class="key-badge key-badge--gold">EXIT KEY</span>
-            <span id="key-badge-3" class="key-badge key-badge--crimson hidden">WARDEN KEY</span>
-          </div>
-          <div class="stamina-wrap" title="Health">
-            <span class="stamina-label">HP</span>
-            <div class="stamina-track">
-              <div id="hud-health-fill" class="stamina-fill health-fill"></div>
+
+        <!-- Center: Score & Timer Telemetry -->
+        <div class="hud-group hud-center">
+          <div class="hud-pill hud-pill--score" title="Current Level Score">
+            <svg class="hud-icon hud-icon--blue" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M12 2l2.9 6.26L22 9.27l-5 4.87L18.18 22L12 18.56L5.82 22L7 14.14l-5-4.87l7.1-1.01L12 2z"/>
+            </svg>
+            <div class="hud-metric">
+              <span class="hud-metric-label">SCORE</span>
+              <span id="hud-score" class="hud-metric-value">0</span>
             </div>
           </div>
-          <div class="stamina-wrap" title="Flashlight Battery (F to toggle)">
-            <span class="stamina-label">BAT</span>
-            <div class="stamina-track">
-              <div id="hud-battery-fill" class="stamina-fill battery-fill"></div>
+
+          <div id="hud-timer-pill" class="hud-pill hud-pill--timer hidden" title="Level Timer">
+            <svg class="hud-icon hud-icon--amber" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M15 1H9v2h6V1zm-4 13h2V8h-2v6zm8.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42A8.962 8.962 0 0 0 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9a8.994 8.994 0 0 0 7.03-14.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7s7 3.13 7 7s-3.13 7-7 7z"/>
+            </svg>
+            <div class="hud-metric">
+              <span id="hud-timer-label" class="hud-metric-label">TIME</span>
+              <span id="hud-timer" class="hud-timer">00:00</span>
             </div>
           </div>
-          <div class="stamina-wrap" title="Sprint Stamina (Shift)">
-            <span class="stamina-label">STM</span>
-            <div class="stamina-track">
-              <div id="hud-stamina-fill" class="stamina-fill"></div>
+        </div>
+
+        <!-- Right: Vitals & Controls -->
+        <div class="hud-group hud-right">
+          <div class="hud-vitals">
+            <div class="vital-chip" title="Health">
+              <svg class="hud-icon hud-icon--crimson" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5C2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3C19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+              </svg>
+              <div class="vital-bar-group">
+                <div class="vital-head">
+                  <span class="stamina-label">HP</span>
+                  <span id="hud-health-text" class="vital-pct">100%</span>
+                </div>
+                <div class="stamina-track">
+                  <div id="hud-health-fill" class="stamina-fill health-fill"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="vital-chip" title="Flashlight Battery (Press F to toggle)">
+              <svg class="hud-icon hud-icon--lime" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4zM13 18h-2v-5H9l4-7v5h2l-2 7z"/>
+              </svg>
+              <div class="vital-bar-group">
+                <div class="vital-head">
+                  <span class="stamina-label">BAT</span>
+                  <span id="hud-battery-text" class="vital-pct">100%</span>
+                </div>
+                <div class="stamina-track">
+                  <div id="hud-battery-fill" class="stamina-fill battery-fill"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="vital-chip" title="Sprint Stamina (Hold Shift)">
+              <svg class="hud-icon hud-icon--cyan" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" d="M7 2v11h3v9l7-12h-4l4-8z"/>
+              </svg>
+              <div class="vital-bar-group">
+                <div class="vital-head">
+                  <span class="stamina-label">STM</span>
+                  <span id="hud-stamina-text" class="vital-pct">100%</span>
+                </div>
+                <div class="stamina-track">
+                  <div id="hud-stamina-fill" class="stamina-fill"></div>
+                </div>
+              </div>
             </div>
           </div>
+
           <span id="hud-fps" class="hud-fps">60 FPS</span>
           <button id="btn-pause" class="btn-icon" type="button" title="Pause (Esc / P)">II</button>
         </div>
       </header>
 
-      <!-- Level 1 Objective & Tutorial Panel -->
-      <aside id="mission-hud" class="mission-hud hidden" aria-label="Level 1 Objectives and Tutorial">
+      <!-- Mission Objectives, Inventory & Tutorial Card -->
+      <aside id="mission-hud" class="mission-hud hidden" aria-label="Level Objectives and Inventory">
         <div class="mission-block">
-          <span class="mission-label">OBJECTIVE</span>
+          <div class="mission-header">
+            <svg class="hud-icon hud-icon--sm hud-icon--cyan" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8a8 8 0 0 1-8 8zm0-13a5 5 0 1 0 5 5a5 5 0 0 0-5-5zm0 8a3 3 0 1 1 3-3a3 3 0 0 1-3 3z"/>
+            </svg>
+            <span class="mission-label">CURRENT OBJECTIVE</span>
+          </div>
           <p id="hud-objective" class="mission-text">Search the Nurse Station for the Lab Keycard.</p>
+          <div class="hud-keys" aria-label="Collected Keys and Progress">
+            <span id="key-badge-1" class="key-badge key-badge--cyan">LAB CARD</span>
+            <span id="key-badge-2" class="key-badge key-badge--gold">EXIT KEY</span>
+            <span id="key-badge-3" class="key-badge key-badge--crimson hidden">WARDEN KEY</span>
+          </div>
         </div>
         <div id="tutorial-block" class="mission-block mission-block--tutorial">
-          <span class="mission-label">TUTORIAL</span>
+          <div class="mission-header">
+            <svg class="hud-icon hud-icon--sm hud-icon--amber" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10s10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/>
+            </svg>
+            <span class="mission-label">TACTICAL TIP</span>
+          </div>
           <p id="hud-tutorial" class="mission-text">Use WASD or Arrow Keys to move · Hold Shift to sprint.</p>
         </div>
       </aside>
+
+      <!-- Bottom-Right Compact Controls Legend -->
+      <div id="hud-controls-chip" class="hud-controls-chip hidden" aria-hidden="true">
+        <span><kbd>WASD</kbd> Move</span>
+        <span><kbd>Shift</kbd> Sprint</span>
+        <span><kbd>F</kbd> Light</span>
+        <span><kbd>E</kbd> Interact</span>
+      </div>
 
       <!-- Level 1 Narrative / Pickup Toast -->
       <div id="hud-toast" class="hud-toast hidden" role="status" aria-live="polite"></div>
