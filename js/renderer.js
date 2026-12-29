@@ -68,6 +68,7 @@
 
       this._drawRooms(env.rooms);
       this._drawDecorations(env.decorations);
+      this._drawAnimatedFloorShadows(env, state.elapsedTime);
       this._drawConduits(env.conduits, env.switches, env.powerRestored, state.elapsedTime);
       this._drawShockZones(env.shockZones, state.elapsedTime);
       this._drawExitZone(env.exitZone, state.player.keysCollected, state.elapsedTime);
@@ -78,16 +79,19 @@
       this._drawHiddenObjects(env.hiddenObjects, state.player, state.aimTarget, state.elapsedTime);
       this._drawKeys(env.keys, state.elapsedTime);
       this._drawBatteries(env.batteries, state.elapsedTime);
-      this._drawAmbientLights(env.lights, state.elapsedTime, state.flickerEnabled);
+      this._drawObjectGlows(env, state.elapsedTime);
+      this._drawAmbientLights(env.lights, state.elapsedTime, state.flickerEnabled, state.lampIntensity);
       this._drawEmergencyLights(env.emergencyLights, state.elapsedTime);
       this._drawDarknessAndShadows(state, env);
       this._drawWalls(env.walls);
       this._drawDoors(env.doors, state.elapsedTime);
       this._drawHazards(env.hazards, state.elapsedTime);
       this._drawRipples(state.player.fxRipples);
+      this._drawParticles(state.particles);
       this._drawProximityFeedback(state.player.nearbyTarget, state.elapsedTime);
       this._drawPlayerFootsteps(state.player.footsteps);
       this._drawPlayerSprite(state.player, state.elapsedTime);
+      this._drawAtmosphericFog(state.fogWisps, state.elapsedTime);
       this._drawDustMotes(state.dustMotes);
       this._drawVignette();
       this._drawDamageFlash(state.player.damageFlashTimer);
@@ -626,7 +630,81 @@
       }
     }
 
-    _drawAmbientLights(lights, elapsedTime, flickerEnabled) {
+    _drawAnimatedFloorShadows(env, elapsedTime) {
+      const { ctx } = this;
+
+      // Swaying barred-window shadow slats
+      if (env.windows && env.windows.length > 0) {
+        const sway = Math.sin(elapsedTime * 0.7) * 14;
+        ctx.save();
+        ctx.fillStyle = 'rgba(2, 4, 6, 0.34)';
+        for (const win of env.windows) {
+          const isDown = win.dir === 'down';
+          const y0 = isDown ? win.y + win.h : win.y;
+          const y1 = isDown ? y0 + 135 : y0 - 135;
+          for (let x = win.x + 18; x < win.x + win.w - 10; x += 28) {
+            ctx.beginPath();
+            ctx.moveTo(x - 4, y0);
+            ctx.lineTo(x + 4, y0);
+            ctx.lineTo(x + 8 + sway, y1);
+            ctx.lineTo(x - 2 + sway, y1);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      // Slowly rotating ceiling fan shadow blades in central corridor/rooms
+      ctx.save();
+      ctx.translate(CONFIG.CANVAS_WIDTH * 0.5, CONFIG.CANVAS_HEIGHT * 0.5);
+      ctx.rotate(elapsedTime * 0.45);
+      ctx.fillStyle = 'rgba(2, 4, 6, 0.16)';
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate((Math.PI * 2) / 3);
+        ctx.fillRect(-6, 16, 12, 160);
+      }
+      ctx.restore();
+    }
+
+    _drawObjectGlows(env, elapsedTime) {
+      const { ctx } = this;
+      const targets = [];
+
+      for (const k of env.keys || []) {
+        if (!k.collected) targets.push({ x: k.x, y: k.y, color: k.color, r: 34 });
+      }
+      for (const b of env.batteries || []) {
+        if (!b.collected) targets.push({ x: b.x, y: b.y, color: '#84cc16', r: 30 });
+      }
+      for (const sw of env.switches || []) {
+        targets.push({ x: sw.x, y: sw.y, color: sw.active ? '#00f5b8' : sw.color, r: 32 });
+      }
+      for (const item of env.interactables || []) {
+        if (item.type === 'puzzle-console' || item.type === 'generator-console' || item.type === 'aux-generator') {
+          targets.push({ x: item.x, y: item.y, color: item.color || '#00f5b8', r: 38 });
+        }
+      }
+
+      if (targets.length === 0) return;
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const pulse = 0.72 + 0.28 * Math.sin(elapsedTime * 3.8);
+      for (const t of targets) {
+        const grad = ctx.createRadialGradient(t.x, t.y, 2, t.x, t.y, t.r);
+        grad.addColorStop(0, t.color);
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.globalAlpha = 0.26 * pulse;
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    _drawAmbientLights(lights, elapsedTime, flickerEnabled, lampIntensity = 1) {
       const { ctx } = this;
 
       ctx.save();
@@ -634,17 +712,17 @@
 
       for (let i = 0; i < lights.length; i++) {
         const light = lights[i];
-        let intensity = 1;
+        let intensity = lampIntensity;
         if (flickerEnabled && light.flicker) {
           const wave = Math.sin(elapsedTime * (8 + i) + i) * Math.cos(elapsedTime * 3.1);
-          intensity = wave > 0.78 ? 0.42 : 0.92 + Math.sin(elapsedTime * 2.5 + i) * 0.08;
+          intensity *= wave > 0.78 ? 0.38 : 0.92 + Math.sin(elapsedTime * 2.5 + i) * 0.08;
         }
 
         const grad = ctx.createRadialGradient(light.x, light.y, 8, light.x, light.y, light.radius);
         grad.addColorStop(0, light.color);
         grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
 
-        ctx.globalAlpha = intensity;
+        ctx.globalAlpha = Math.max(0.15, intensity);
         ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.arc(light.x, light.y, light.radius, 0, Math.PI * 2);
@@ -708,6 +786,23 @@
 
         if (hazard.type === 'stalker') {
           const pulse = 0.65 + 0.35 * Math.sin(elapsedTime * 6 + hazard.x);
+
+          // Writhing shadow tendrils behind the stalker
+          ctx.strokeStyle = 'rgba(10, 6, 10, 0.85)';
+          ctx.lineWidth = 3;
+          for (let t = 0; t < 4; t++) {
+            const baseA = (hazard.angle ?? 0) + Math.PI + (t - 1.5) * 0.45;
+            const wave = Math.sin(elapsedTime * 8 + t * 1.4) * 5;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.quadraticCurveTo(
+              Math.cos(baseA) * 14 + wave,
+              Math.sin(baseA) * 14 - wave,
+              Math.cos(baseA) * 26,
+              Math.sin(baseA) * 26
+            );
+            ctx.stroke();
+          }
 
           // Threat aura
           const aura = ctx.createRadialGradient(0, 0, 4, 0, 0, hazard.radius + 22);
@@ -780,7 +875,8 @@
 
       const { CANVAS_WIDTH, CANVAS_HEIGHT } = CONFIG;
       const { player, aimTarget } = state;
-      const darknessAlpha = env.powerRestored ? 0.46 : (env.darknessAlpha ?? 0.72);
+      const baseDarkness = env.powerRestored ? 0.46 : (env.darknessAlpha ?? 0.72);
+      const darknessAlpha = state.brownoutTimer > 0 ? Math.min(0.95, baseDarkness + 0.12) : baseDarkness;
 
       lctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
       lctx.globalCompositeOperation = 'source-over';
@@ -1778,6 +1874,50 @@
     /**
      * @param {Array<{ x: number, y: number, radius: number, alpha: number }>} motes
      */
+    _drawParticles(particles) {
+      if (!particles || particles.length === 0) return;
+      const { ctx } = this;
+
+      ctx.save();
+      for (const p of particles) {
+        const ratio = Math.max(0, p.life / p.maxLife);
+        ctx.globalAlpha = ratio;
+        ctx.fillStyle = p.color;
+
+        if (p.type === 'spark') {
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius * (0.6 + 0.4 * ratio), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    _drawAtmosphericFog(fogWisps, elapsedTime) {
+      if (!fogWisps || fogWisps.length === 0) return;
+      const { ctx } = this;
+
+      ctx.save();
+      for (const wisp of fogWisps) {
+        const wave = 0.7 + 0.3 * Math.sin(elapsedTime * 0.8 + wisp.phase);
+        const grad = ctx.createRadialGradient(wisp.x, wisp.y, 4, wisp.x, wisp.y, wisp.radius);
+        grad.addColorStop(0, `rgba(148, 196, 186, ${wisp.alpha * wave})`);
+        grad.addColorStop(1, 'rgba(148, 196, 186, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(wisp.x, wisp.y, wisp.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     _drawDustMotes(motes) {
       const { ctx } = this;
       ctx.fillStyle = CONFIG.PALETTE.DUST;

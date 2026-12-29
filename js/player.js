@@ -684,6 +684,23 @@
         color,
         alpha: 0.95,
       });
+
+      this.pendingParticles = this.pendingParticles || [];
+      for (let i = 0; i < 8; i++) {
+        const angle = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
+        const speed = 28 + Math.random() * 44;
+        this.pendingParticles.push({
+          type: 'ember',
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 8,
+          radius: 1.8 + Math.random() * 1.6,
+          color,
+          life: 0.55 + Math.random() * 0.35,
+          maxLife: 0.9,
+        });
+      }
     }
 
     _updateRipples(dt) {

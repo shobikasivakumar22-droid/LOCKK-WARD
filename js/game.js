@@ -56,6 +56,8 @@
         playTime: 0,
         timeRemaining: rules.timeLimit,
         lampIntensity: 1,
+        brownoutTimer: 0,
+        nextSurgeIn: 8 + Math.random() * 6,
         flickerEnabled: this.settings.flicker,
         flashlightIntensity: this.settings.flashlightIntensity,
         environment,
@@ -71,7 +73,25 @@
           y: environment.spawn.y,
         },
         dustMotes: this._createDustMotes(wardBounds),
+        fogWisps: this._createFogWisps(wardBounds),
+        particles: [],
       };
+    }
+
+    _createFogWisps(bounds) {
+      const wisps = [];
+      for (let i = 0; i < 16; i++) {
+        wisps.push({
+          x: bounds.x + Math.random() * bounds.width,
+          y: bounds.y + Math.random() * bounds.height,
+          vx: 10 + Math.random() * 14,
+          vy: (Math.random() - 0.5) * 6,
+          radius: 75 + Math.random() * 95,
+          alpha: 0.04 + Math.random() * 0.055,
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+      return wisps;
     }
 
     _createDustMotes(bounds) {
@@ -213,8 +233,23 @@
       if (this.state.flickerEnabled) {
         const flickerWave = Math.sin(this.state.elapsedTime * 11) * Math.sin(this.state.elapsedTime * 3.7);
         this.state.lampIntensity = flickerWave > 0.88 ? 0.45 : 0.92 + Math.sin(this.state.elapsedTime * 2) * 0.08;
+
+        if (this.state.mode === GAME_STATES.PLAYING) {
+          this.state.nextSurgeIn -= dt;
+          if (this.state.nextSurgeIn <= 0) {
+            this.state.brownoutTimer = 0.28;
+            this.state.nextSurgeIn = 9 + Math.random() * 7;
+          }
+          if (this.state.brownoutTimer > 0) {
+            this.state.brownoutTimer = Math.max(0, this.state.brownoutTimer - dt);
+            this.state.lampIntensity *= 0.45;
+          }
+          this.hooks.onBrownoutChange?.(this.state.brownoutTimer > 0);
+        }
       } else {
         this.state.lampIntensity = 0.94;
+        this.state.brownoutTimer = 0;
+        this.hooks.onBrownoutChange?.(false);
       }
 
       if (this.state.mode === GAME_STATES.PLAYING) {
@@ -232,6 +267,8 @@
           this.collision,
           this.state.elapsedTime
         );
+        this._drainPlayerParticles();
+        this._emitEnvironmentParticles(dt);
 
         if (this.state.environment.powerRestored && this.state.environment.overloadTimer !== null) {
           this.state.environment.overloadTimer = Math.max(0, this.state.environment.overloadTimer - dt);
@@ -293,6 +330,92 @@
       }
 
       this._updateDustMotes(dt);
+      this._updateFogWisps(dt);
+      this._updateParticles(dt);
+    }
+
+    _drainPlayerParticles() {
+      const { player, particles } = this.state;
+      if (!player.pendingParticles || player.pendingParticles.length === 0) return;
+      while (player.pendingParticles.length > 0 && particles.length < 150) {
+        particles.push(player.pendingParticles.shift());
+      }
+      player.pendingParticles.length = 0;
+    }
+
+    _emitEnvironmentParticles(dt) {
+      const { environment, particles, elapsedTime } = this.state;
+      if (particles.length >= 140) return;
+
+      // Ambient sparks & threat embers from moving hazards
+      if (environment.hazards) {
+        for (const h of environment.hazards) {
+          if (Math.random() < dt * (h.type === 'arc' ? 14 : 9)) {
+            const a = Math.random() * Math.PI * 2;
+            const spd = h.type === 'arc' ? 45 + Math.random() * 55 : 16 + Math.random() * 24;
+            particles.push({
+              type: h.type === 'arc' ? 'spark' : 'threat',
+              x: h.x + (Math.random() - 0.5) * 10,
+              y: h.y + (Math.random() - 0.5) * 10,
+              vx: Math.cos(a) * spd,
+              vy: Math.sin(a) * spd,
+              radius: h.type === 'arc' ? 1.6 : 2.2,
+              color: h.color,
+              life: 0.35 + Math.random() * 0.25,
+              maxLife: 0.6,
+            });
+          }
+        }
+      }
+
+      // Sparks from LIVE floor shock grids
+      if (environment.shockZones) {
+        for (const z of environment.shockZones) {
+          const cycle = ((elapsedTime + z.phase) % z.period) / z.period;
+          if (cycle >= 0.68 && Math.random() < dt * 16) {
+            particles.push({
+              type: 'spark',
+              x: z.x + Math.random() * z.w,
+              y: z.y + Math.random() * z.h,
+              vx: (Math.random() - 0.5) * 50,
+              vy: -18 - Math.random() * 35,
+              radius: 1.5,
+              color: '#7dd3fc',
+              life: 0.3 + Math.random() * 0.2,
+              maxLife: 0.5,
+            });
+          }
+        }
+      }
+    }
+
+    _updateFogWisps(dt) {
+      const { wardBounds, fogWisps } = this.state;
+      if (!fogWisps) return;
+
+      for (const wisp of fogWisps) {
+        wisp.x += wisp.vx * dt;
+        wisp.y += wisp.vy * dt;
+        if (wisp.x - wisp.radius > wardBounds.x + wardBounds.width) {
+          wisp.x = wardBounds.x - wisp.radius;
+          wisp.y = wardBounds.y + Math.random() * wardBounds.height;
+        }
+      }
+    }
+
+    _updateParticles(dt) {
+      const { particles } = this.state;
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.94;
+        p.vy *= 0.94;
+        p.life -= dt;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+        }
+      }
     }
 
     /**

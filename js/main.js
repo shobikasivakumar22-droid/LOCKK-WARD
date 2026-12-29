@@ -62,6 +62,7 @@
     const gameShell = document.getElementById('game-shell');
     const canvas = document.getElementById('game-canvas');
     const scanlinesEl = document.getElementById('fx-scanlines');
+    const dangerPulseEl = document.getElementById('fx-danger-pulse');
     const hud = document.getElementById('hud');
     const hudLevelTag = document.getElementById('hud-level-tag');
     const hudStatus = document.getElementById('hud-status');
@@ -259,6 +260,8 @@
       if (mode !== GAME_STATES.PLAYING) {
         hudToast?.classList.add('hidden');
         hudTimer?.classList.add('hidden');
+        dangerPulseEl?.classList.remove('is-active');
+        gameShell?.classList.remove('is-brownout');
       }
 
       if (hudStatus) {
@@ -286,6 +289,10 @@
         if (hudHealthFill) {
           hudHealthFill.style.width = `${Math.round(health)}%`;
         }
+        dangerPulseEl?.classList.toggle('is-active', health > 0 && health <= 35);
+      },
+      onBrownoutChange: (active) => {
+        gameShell?.classList.toggle('is-brownout', Boolean(active));
       },
       onBatteryUpdate: (battery, flashlightOn) => {
         if (!hudBatteryFill) return;
