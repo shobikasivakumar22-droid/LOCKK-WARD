@@ -182,6 +182,54 @@
       <!-- Level 1 Narrative / Pickup Toast -->
       <div id="hud-toast" class="hud-toast hidden" role="status" aria-live="polite"></div>
 
+      <!-- Pre-Homepage Animated Game Logo & Loading Screen -->
+      <section id="intro-screen" class="intro-screen" aria-label="Locked Ward Loading Intro">
+        <div class="intro-backdrop" aria-hidden="true">
+          <img class="intro-backdrop-img" src="assets/intro-portal-bg.jpg" alt="" />
+        </div>
+        <div class="intro-laser-scan" aria-hidden="true"></div>
+        <div class="title-sparks intro-sparks" aria-hidden="true">
+          <span class="spark-dot spark-dot--cyan" style="--sx: 22%; --delay: 0.2s; --dur: 4.6s;"></span>
+          <span class="spark-dot spark-dot--crimson" style="--sx: 36%; --delay: 0.9s; --dur: 5.1s;"></span>
+          <span class="spark-dot spark-dot--amber" style="--sx: 49%; --delay: 0s; --dur: 4.2s;"></span>
+          <span class="spark-dot spark-dot--ice" style="--sx: 58%; --delay: 1.3s; --dur: 4.8s;"></span>
+          <span class="spark-dot spark-dot--amber" style="--sx: 68%; --delay: 0.5s; --dur: 4.4s;"></span>
+          <span class="spark-dot spark-dot--crimson" style="--sx: 79%; --delay: 1.6s; --dur: 5.2s;"></span>
+        </div>
+        <div class="fog-layer fog-layer-1" aria-hidden="true"></div>
+        <div class="fog-layer fog-layer-2" aria-hidden="true"></div>
+        <div class="intro-shutter intro-shutter--left" aria-hidden="true"></div>
+        <div class="intro-shutter intro-shutter--right" aria-hidden="true"></div>
+
+        <div class="intro-center">
+          <div class="intro-logo-stage">
+            <div class="intro-ring intro-ring--outer" aria-hidden="true"></div>
+            <div class="intro-ring intro-ring--inner" aria-hidden="true"></div>
+            <div class="intro-logo-frame">
+              <img class="intro-logo-img" src="assets/game-logo.jpg" alt="Locked Ward Game Logo" />
+              <div class="intro-logo-sheen" aria-hidden="true"></div>
+            </div>
+          </div>
+
+          <div class="intro-wordmark">
+            <p class="intro-eyebrow">ST. JUDE PSYCHIATRIC ANNEX // EMERGENCY LOCKDOWN</p>
+            <h2 class="intro-title" data-text="LOCKED WARD">LOCKED WARD</h2>
+          </div>
+
+          <div class="intro-loader-box" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="intro-status-text">
+            <div class="intro-loader-head">
+              <span id="intro-status-text" class="intro-status-text">BREACHING QUARANTINE SEAL...</span>
+              <span id="intro-progress-pct" class="intro-progress-pct">0%</span>
+            </div>
+            <div class="intro-progress-track">
+              <div id="intro-progress-fill" class="intro-progress-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-skip-intro" class="btn-skip-intro" type="button">SKIP INTRO &rarr;</button>
+      </section>
+
       <!-- Main Menu / Horror Homepage -->
       <section id="title-screen" class="title-screen" aria-label="Locked Ward Main Menu">
         <div id="title-hero-backdrop" class="title-hero-backdrop" aria-hidden="true">

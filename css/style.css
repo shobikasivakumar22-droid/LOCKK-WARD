@@ -211,7 +211,11 @@ body {
 .no-flicker .title-hero-img,
 .no-flicker .ward-crest::before,
 .no-flicker .title-ecg-line,
-.no-flicker .spark-dot {
+.no-flicker .spark-dot,
+.no-flicker .intro-backdrop-img,
+.no-flicker .intro-ring,
+.no-flicker .intro-logo-frame,
+.no-flicker .intro-laser-scan {
   animation: none !important;
 }
 
@@ -1124,6 +1128,302 @@ body {
   color: #ff6b8b;
   border-color: rgba(255, 42, 85, 0.45);
   background: rgba(42, 10, 18, 0.85);
+}
+
+/* Pre-Homepage Animated Game Logo & Boot Screen */
+.intro-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  overflow: hidden;
+  background: #020507;
+  transition: opacity 0.62s cubic-bezier(0.22, 1, 0.36, 1), transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.intro-screen.is-exiting {
+  opacity: 0;
+  transform: scale(1.06);
+  pointer-events: none;
+}
+
+.intro-backdrop {
+  position: absolute;
+  inset: -3%;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.intro-backdrop-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.85;
+  filter: saturate(1.22) contrast(1.08) brightness(0.74);
+  animation: introPortalZoom 4.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.intro-screen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(0, 245, 184, 0.08) 0%, rgba(2, 5, 7, 0.68) 65%, rgba(2, 4, 6, 0.94) 100%);
+}
+
+.intro-laser-scan {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -12%;
+  height: 14%;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgba(0, 245, 184, 0.16) 55%,
+    rgba(255, 42, 85, 0.22) 85%,
+    transparent
+  );
+  animation: introLaserSweep 2.4s linear infinite;
+}
+
+.intro-shutter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  z-index: 6;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(4, 9, 12, 0.98), rgba(8, 16, 20, 0.98));
+  opacity: 0;
+  transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+}
+
+.intro-shutter--left {
+  left: 0;
+  border-right: 2px solid rgba(0, 245, 184, 0.55);
+  box-shadow: 0 0 28px rgba(0, 245, 184, 0.28);
+  transform: translateX(-100%);
+}
+
+.intro-shutter--right {
+  right: 0;
+  border-left: 2px solid rgba(255, 42, 85, 0.55);
+  box-shadow: 0 0 28px rgba(255, 42, 85, 0.28);
+  transform: translateX(100%);
+}
+
+.intro-screen.is-unlocking .intro-shutter {
+  opacity: 1;
+}
+
+.intro-screen.is-unlocking .intro-shutter--left,
+.intro-screen.is-unlocking .intro-shutter--right {
+  transform: translateX(0%);
+}
+
+.intro-screen.is-exiting .intro-shutter--left {
+  opacity: 1;
+  transform: translateX(-104%);
+}
+
+.intro-screen.is-exiting .intro-shutter--right {
+  opacity: 1;
+  transform: translateX(104%);
+}
+
+.intro-center {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 1rem;
+  width: min(100%, 480px);
+}
+
+.intro-logo-stage {
+  position: relative;
+  width: clamp(138px, 20vw, 186px);
+  height: clamp(138px, 20vw, 186px);
+  display: grid;
+  place-items: center;
+  animation: introLogoFloat 3.6s ease-in-out infinite alternate;
+}
+
+.intro-ring {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.intro-ring--outer {
+  inset: -12px;
+  border: 2px dashed rgba(0, 245, 184, 0.58);
+  box-shadow: 0 0 24px rgba(0, 245, 184, 0.24);
+  animation: crestSpin 14s linear infinite;
+}
+
+.intro-ring--inner {
+  inset: -4px;
+  padding: 2px;
+  background: conic-gradient(from 0deg, #00f5b8, #38bdf8, #ff2a55, #fbbf24, #00f5b8);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: introRingReverse 6s linear infinite;
+}
+
+.intro-logo-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  background: #03070a;
+  box-shadow:
+    0 0 36px rgba(0, 245, 184, 0.42),
+    0 0 58px rgba(255, 42, 85, 0.28),
+    inset 0 0 22px rgba(0, 0, 0, 0.85);
+}
+
+.intro-logo-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(1.18) contrast(1.06);
+  transform: scale(1.04);
+}
+
+.intro-logo-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(0, 245, 184, 0.28) 48%,
+    rgba(255, 255, 255, 0.32) 52%,
+    transparent 78%
+  );
+  transform: translateX(-125%);
+  animation: introLogoSheen 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.35s infinite;
+  pointer-events: none;
+}
+
+.intro-wordmark {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.intro-eyebrow {
+  font-family: var(--font-display);
+  font-size: clamp(0.62rem, 1vw, 0.76rem);
+  letter-spacing: 0.22em;
+  color: #7dd3fc;
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.5);
+}
+
+.intro-title {
+  font-family: var(--font-horror);
+  font-size: clamp(2rem, 4.4vw, 3.35rem);
+  letter-spacing: 0.2em;
+  line-height: 1.05;
+  color: #f0fdf8;
+  text-shadow:
+    0 0 12px rgba(0, 245, 184, 0.8),
+    0 0 32px rgba(255, 42, 85, 0.45),
+    0 6px 20px rgba(0, 0, 0, 0.95);
+  animation: titleFlicker 4.5s infinite;
+}
+
+.intro-loader-box {
+  width: min(100%, 380px);
+  padding: 0.65rem 0.85rem;
+  border: 1px solid rgba(0, 245, 184, 0.3);
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  background: rgba(4, 10, 14, 0.86);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.75);
+}
+
+.intro-loader-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 0.42rem;
+  font-family: var(--font-display);
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+}
+
+.intro-status-text {
+  color: #d1fae5;
+  text-align: left;
+}
+
+.intro-progress-pct {
+  color: var(--neon-cyan);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.intro-progress-track {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(6, 14, 18, 0.95);
+}
+
+.intro-progress-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #00f5b8 0%, #38bdf8 55%, #ff2a55 100%);
+  box-shadow: 0 0 14px rgba(0, 245, 184, 0.75);
+  transition: width 0.12s linear;
+}
+
+.btn-skip-intro {
+  position: absolute;
+  right: clamp(0.9rem, 2.2vw, 1.8rem);
+  bottom: clamp(0.9rem, 2.2vw, 1.5rem);
+  z-index: 5;
+  padding: 0.48rem 0.95rem;
+  border: 1px solid rgba(0, 245, 184, 0.36);
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  background: rgba(6, 14, 18, 0.84);
+  color: #b7ebd4;
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, filter 0.2s ease, transform 0.18s ease;
+}
+
+.btn-skip-intro:hover,
+.btn-skip-intro:focus-visible {
+  outline: none;
+  color: #ffffff;
+  border-color: var(--neon-cyan);
+  filter: drop-shadow(0 0 10px rgba(0, 245, 184, 0.48));
+  transform: translateX(3px);
 }
 
 /* Horror Main Menu / Homepage */
@@ -2705,6 +3005,19 @@ kbd {
 }
 
 @media (max-height: 540px) {
+  .intro-logo-stage {
+    width: 96px;
+    height: 96px;
+  }
+
+  .intro-title {
+    font-size: 1.65rem;
+  }
+
+  .intro-center {
+    gap: 0.55rem;
+  }
+
   .mission-hud {
     display: none;
   }
@@ -2982,7 +3295,65 @@ kbd {
   }
 }
 
+@keyframes introPortalZoom {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.1);
+    opacity: 0.88;
+  }
+}
+
+@keyframes introLogoFloat {
+  0% {
+    transform: translateY(0px) scale(0.985);
+  }
+  100% {
+    transform: translateY(-7px) scale(1.02);
+  }
+}
+
+@keyframes introRingReverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes introLogoSheen {
+  0% {
+    transform: translateX(-135%);
+  }
+  55%, 100% {
+    transform: translateX(145%);
+  }
+}
+
+@keyframes introLaserSweep {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  15%, 85% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(850%);
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .intro-backdrop-img,
+  .intro-ring,
+  .intro-logo-stage,
+  .intro-logo-sheen,
+  .intro-laser-scan,
+  .intro-title,
   .title-hero-img,
   .ward-crest::before,
   .title-ecg-line,

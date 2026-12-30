@@ -103,6 +103,13 @@
       document.getElementById('key-badge-3'),
     ];
 
+    const introScreen = document.getElementById('intro-screen');
+    const introStatusText = document.getElementById('intro-status-text');
+    const introProgressPct = document.getElementById('intro-progress-pct');
+    const introProgressFill = document.getElementById('intro-progress-fill');
+    const introLoaderBox = introScreen?.querySelector('.intro-loader-box');
+    const skipIntroButton = document.getElementById('btn-skip-intro');
+
     const titleScreen = document.getElementById('title-screen');
     const sectorPreviewCard = document.getElementById('sector-preview-card');
     const sectorPreviewBadge = document.getElementById('sector-preview-badge');
@@ -209,6 +216,9 @@
       throw new Error('Missing #game-canvas element.');
     }
 
+    let isIntroActive = Boolean(introScreen && !introScreen.classList.contains('hidden'));
+    let introRafId = null;
+    let introFinishing = false;
     let isEntering = false;
     let isTransitioning = false;
     let activePanelId = null;
@@ -1162,9 +1172,92 @@
     touchSprintBtn?.addEventListener('pointerup', stopTouchSprint);
     touchSprintBtn?.addEventListener('pointercancel', stopTouchSprint);
 
+    const finishBootIntro = (skipped = false) => {
+      if (!introScreen || introFinishing) return;
+      introFinishing = true;
+
+      if (introRafId !== null) {
+        cancelAnimationFrame(introRafId);
+        introRafId = null;
+      }
+
+      if (introProgressFill) introProgressFill.style.width = '100%';
+      if (introProgressPct) introProgressPct.textContent = '100%';
+      introLoaderBox?.setAttribute('aria-valuenow', '100');
+      if (introStatusText) introStatusText.textContent = 'ACCESS GRANTED // ENTERING WARD';
+
+      if (skipped) {
+        game.playUiSound();
+      }
+
+      introScreen.classList.add('is-unlocking');
+      window.setTimeout(() => {
+        introScreen.classList.remove('is-unlocking');
+        introScreen.classList.add('is-exiting');
+        window.setTimeout(() => {
+          introScreen.classList.add('hidden');
+          isIntroActive = false;
+        }, 620);
+      }, skipped ? 90 : 220);
+    };
+
+    const startBootIntro = () => {
+      if (!introScreen) {
+        isIntroActive = false;
+        return;
+      }
+      const durationMs = 3000;
+      const startTime = performance.now();
+
+      const step = (now) => {
+        if (introFinishing) return;
+        const t = Math.min(1, (now - startTime) / durationMs);
+        // Smooth ease-out curve with realistic micro-pauses
+        const eased = 1 - Math.pow(1 - t, 2.1);
+        const pct = Math.min(100, Math.round(eased * 100));
+
+        if (introProgressFill) introProgressFill.style.width = `${pct}%`;
+        if (introProgressPct) introProgressPct.textContent = `${pct}%`;
+        introLoaderBox?.setAttribute('aria-valuenow', String(pct));
+
+        if (introStatusText) {
+          if (pct < 24) {
+            introStatusText.textContent = 'BREACHING QUARANTINE SEAL...';
+          } else if (pct < 50) {
+            introStatusText.textContent = 'CHARGING TACTICAL OPTICS...';
+          } else if (pct < 76) {
+            introStatusText.textContent = 'SYNCING VITALS & AUDIO SYNTH...';
+          } else if (pct < 96) {
+            introStatusText.textContent = 'DECRYPTING SECTOR 04 TERMINAL...';
+          } else {
+            introStatusText.textContent = 'ACCESS GRANTED // ENTERING WARD';
+          }
+        }
+
+        if (t >= 1) {
+          finishBootIntro(false);
+          return;
+        }
+        introRafId = window.requestAnimationFrame(step);
+      };
+
+      introRafId = window.requestAnimationFrame(step);
+    };
+
+    skipIntroButton?.addEventListener('click', () => finishBootIntro(true));
+
     window.addEventListener(
       'keydown',
       (event) => {
+        if (isIntroActive) {
+          if (event.code === 'Enter' || event.code === 'Space' || event.code === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            finishBootIntro(true);
+          }
+          return;
+        }
+
         if (event.code === 'KeyM' && !event.repeat && !isPuzzleOpen) {
           toggleMute();
           return;
@@ -1231,6 +1324,7 @@
     syncProgressPills();
     renderSectorPreview(progressStore.data.currentLevel);
     game.init();
+    startBootIntro();
   }
 
   window.addEventListener('DOMContentLoaded', bootstrap);
