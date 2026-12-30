@@ -250,29 +250,6 @@
           </div>
 
           <nav class="main-menu" aria-label="Main Menu">
-            <div class="level-selector" role="group" aria-label="Select Level">
-              <button class="level-pill level-pill--s1 is-selected" type="button" data-level="1">
-                <span class="pill-led" aria-hidden="true"></span>
-                <span class="pill-text">LVL 1 · ENTRANCE</span>
-              </button>
-              <button class="level-pill level-pill--s2" type="button" data-level="2">
-                <span class="pill-led" aria-hidden="true"></span>
-                <span class="pill-text">LVL 2 · CORRIDOR</span>
-              </button>
-              <button class="level-pill level-pill--s3" type="button" data-level="3">
-                <span class="pill-led" aria-hidden="true"></span>
-                <span class="pill-text">LVL 3 · MED WARD</span>
-              </button>
-              <button class="level-pill level-pill--s4" type="button" data-level="4">
-                <span class="pill-led" aria-hidden="true"></span>
-                <span class="pill-text">LVL 4 · BASEMENT</span>
-              </button>
-              <button class="level-pill level-pill--s5 level-pill--final" type="button" data-level="5">
-                <span class="pill-led" aria-hidden="true"></span>
-                <span class="pill-text">LVL 5 · FINAL ESCAPE</span>
-              </button>
-            </div>
-
             <p id="save-status-line" class="save-status-line">SECTOR 04 UNLOCKED · NEW RUN READY</p>
 
             <button id="btn-continue" class="menu-btn menu-btn--continue hidden" type="button">
@@ -295,7 +272,7 @@
                 </svg>
               </span>
               <span class="menu-btn-copy">
-                <span class="menu-btn-sub">01 // EMERGENCY BREACH</span>
+                <span class="menu-btn-sub">01 // SELECT SECTOR</span>
                 <span class="menu-btn-label">Play Ward</span>
               </span>
               <span class="menu-btn-arrow" aria-hidden="true">&rarr;</span>
@@ -361,6 +338,15 @@
               <h2 id="menu-modal-title" class="panel-title">INSTRUCTION</h2>
             </div>
             <button id="btn-close-panel" class="btn-close" type="button" aria-label="Close panel">&times;</button>
+          </div>
+
+          <!-- Level Select Panel (Opened via Play Ward) -->
+          <div id="panel-levels" class="panel-body hidden">
+            <p id="level-select-lead" class="panel-lead level-select-lead">
+              Select a sector to deploy. Complete all 5 levels to unlock full 5-sector selection.
+            </p>
+            <div id="level-select-grid" class="level-select-grid" role="group" aria-label="Choose Ward Level"></div>
+            <p id="level-select-sealed-note" class="level-select-note"></p>
           </div>
 
           <!-- Instruction Panel -->

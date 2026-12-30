@@ -1912,6 +1912,158 @@ kbd {
   margin-bottom: 1.15rem;
 }
 
+/* Play Ward 5-Level Selection Grid */
+.level-select-lead {
+  margin-bottom: 0.85rem;
+}
+
+.level-select-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.58rem;
+}
+
+.sector-card {
+  --card-accent: #00f5b8;
+  --card-glow: rgba(0, 245, 184, 0.36);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  width: 100%;
+  padding: 0.72rem 0.95rem;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 40%, transparent);
+  clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+  background: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--card-accent) 14%, rgba(6, 13, 16, 0.95)),
+    rgba(6, 12, 16, 0.9)
+  );
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.2s var(--ease-out),
+    border-color 0.2s ease,
+    filter 0.2s ease,
+    background 0.2s ease;
+}
+
+.sector-card[data-theme="1"] { --card-accent: #00f5b8; --card-glow: rgba(0, 245, 184, 0.42); }
+.sector-card[data-theme="2"] { --card-accent: #ff2a55; --card-glow: rgba(255, 42, 85, 0.45); }
+.sector-card[data-theme="3"] { --card-accent: #a78bfa; --card-glow: rgba(167, 139, 250, 0.45); }
+.sector-card[data-theme="4"] { --card-accent: #fbbf24; --card-glow: rgba(251, 191, 36, 0.45); }
+.sector-card[data-theme="5"] { --card-accent: #38bdf8; --card-glow: rgba(56, 189, 248, 0.48); }
+
+.sector-card::before {
+  content: "";
+  position: absolute;
+  top: 11px;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--card-accent);
+  box-shadow: 0 0 10px var(--card-accent);
+}
+
+.sector-card:hover,
+.sector-card:focus-visible {
+  outline: none;
+  transform: translateX(6px);
+  border-color: var(--card-accent);
+  filter: drop-shadow(0 0 12px var(--card-glow));
+  background: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--card-accent) 24%, rgba(6, 14, 18, 0.96)),
+    rgba(10, 18, 24, 0.92)
+  );
+}
+
+.sector-card-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.sector-card-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.2rem;
+}
+
+.sector-card-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #f8fafc;
+}
+
+.sector-card-status {
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 0.12rem 0.42rem;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--card-accent) 55%, transparent);
+  background: color-mix(in srgb, var(--card-accent) 18%, rgba(4, 10, 12, 0.9));
+  color: var(--card-accent);
+}
+
+.sector-card-status.is-replay {
+  border-color: rgba(0, 245, 184, 0.55);
+  background: rgba(0, 245, 184, 0.16);
+  color: #a7f3d0;
+}
+
+.sector-card-desc {
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  line-height: 1.36;
+  color: #a8beb6;
+}
+
+.sector-card-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.22rem;
+  flex-shrink: 0;
+}
+
+.sector-card-action {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--card-accent);
+  white-space: nowrap;
+}
+
+.sector-card-score {
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.level-select-note {
+  margin-top: 0.85rem;
+  padding: 0.45rem 0.7rem;
+  border-left: 2px solid rgba(255, 42, 85, 0.6);
+  background: rgba(12, 16, 20, 0.78);
+  font-family: var(--font-display);
+  font-size: 0.64rem;
+  letter-spacing: 0.09em;
+  color: #9cb5ad;
+}
+
+.level-select-note.is-complete {
+  border-left-color: var(--neon-cyan);
+  color: #a7f3d0;
+}
+
 /* Survival Gear Banner & Instruction Grid */
 .dossier-banner {
   position: relative;

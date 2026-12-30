@@ -3,6 +3,7 @@
   const { CONFIG, GAME_STATES, ProgressStorage, Game } = LockedWard;
 
   const PANEL_META = {
+    'panel-levels': { eyebrow: 'DEPLOYMENT TERMINAL', title: 'SELECT SECTOR' },
     'panel-instruction': { eyebrow: 'SURVIVAL BRIEFING', title: 'INSTRUCTION' },
     'panel-settings': { eyebrow: 'SYSTEM CALIBRATION', title: 'SETTINGS' },
     'panel-credits': { eyebrow: 'PERSONNEL ARCHIVE', title: 'CREDITS' },
@@ -138,7 +139,9 @@
     const statTime = document.getElementById('stat-time');
     const statCampaign = document.getElementById('stat-campaign');
 
-    const levelPills = document.querySelectorAll('[data-level]');
+    const levelSelectLead = document.getElementById('level-select-lead');
+    const levelSelectGrid = document.getElementById('level-select-grid');
+    const levelSelectSealedNote = document.getElementById('level-select-sealed-note');
     const saveStatusLine = document.getElementById('save-status-line');
     const continueButton = document.getElementById('btn-continue');
     const continueLabel = document.getElementById('btn-continue-label');
@@ -268,23 +271,6 @@
     const syncProgressPills = () => {
       const data = progressStore.data;
 
-      levelPills.forEach((pill) => {
-        const lvl = Number(pill.getAttribute('data-level'));
-        const unlocked = progressStore.isUnlocked(lvl);
-        const cleared = Boolean(data.cleared[String(lvl)]);
-        const best = data.bestScores[String(lvl)] || 0;
-        const rank = data.bestRanks[String(lvl)];
-
-        pill.classList.toggle('is-locked', !unlocked);
-        pill.classList.toggle('is-cleared', cleared);
-        pill.disabled = !unlocked;
-        pill.title = !unlocked
-          ? `Clear Level ${lvl - 1} to unlock`
-          : best
-            ? `Best Score: ${best}${rank ? ` (Rank ${rank})` : ''}`
-            : 'Unlocked — Ready to play';
-      });
-
       pauseNavPills.forEach((pill) => {
         const lvl = Number(pill.getAttribute('data-nav-level'));
         const unlocked = progressStore.isUnlocked(lvl);
@@ -370,11 +356,118 @@
       activePanelId = null;
       menuModal?.classList.add('hidden');
       panelBodies.forEach((panel) => panel.classList.add('hidden'));
+      if (game.state.mode === GAME_STATES.TITLE) {
+        renderSectorPreview(game.selectedLevel);
+      }
+    };
+
+    const renderLevelSelectModal = () => {
+      if (!levelSelectGrid) return;
+      const data = progressStore.data;
+      const allFiveCompleted = [1, 2, 3, 4, 5].every((lvl) => Boolean(data.cleared[String(lvl)]));
+      const clearedCount = [1, 2, 3, 4, 5].filter((lvl) => Boolean(data.cleared[String(lvl)])).length;
+
+      const visibleLevels = allFiveCompleted
+        ? [1, 2, 3, 4, 5]
+        : [1, 2, 3, 4, 5].filter((lvl) => Boolean(data.cleared[String(lvl)]) || lvl === data.unlockedLevel);
+
+      if (levelSelectLead) {
+        levelSelectLead.textContent = allFiveCompleted
+          ? 'All 5 sectors completed! Choose any of the 5 sectors below to play or replay.'
+          : clearedCount > 0
+            ? `${clearedCount}/5 sectors completed. Choose any completed sector to replay, or deploy to Sector 0${data.unlockedLevel}.`
+            : '0/5 sectors completed. Deploy to Sector 01 to begin unlocking replayable sectors.';
+      }
+
+      levelSelectGrid.textContent = '';
+
+      for (const lvl of visibleLevels) {
+        const info = SECTOR_PREVIEWS[lvl] || SECTOR_PREVIEWS[1];
+        const isCleared = Boolean(data.cleared[String(lvl)]);
+        const bestScore = data.bestScores[String(lvl)] || 0;
+        const bestRank = data.bestRanks[String(lvl)];
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'sector-card';
+        card.setAttribute('data-theme', String(lvl));
+        card.setAttribute('data-select-level', String(lvl));
+
+        const main = document.createElement('div');
+        main.className = 'sector-card-main';
+
+        const top = document.createElement('div');
+        top.className = 'sector-card-top';
+
+        const title = document.createElement('span');
+        title.className = 'sector-card-title';
+        title.textContent = info.badge;
+
+        const status = document.createElement('span');
+        status.className = `sector-card-status${isCleared ? ' is-replay' : ''}`;
+        status.textContent = isCleared ? 'COMPLETED · REPLAY' : 'NEXT SECTOR · PLAY';
+
+        top.appendChild(title);
+        top.appendChild(status);
+
+        const desc = document.createElement('p');
+        desc.className = 'sector-card-desc';
+        desc.textContent = info.desc;
+
+        main.appendChild(top);
+        main.appendChild(desc);
+
+        const meta = document.createElement('div');
+        meta.className = 'sector-card-meta';
+
+        const action = document.createElement('span');
+        action.className = 'sector-card-action';
+        action.textContent = isCleared ? 'REPLAY →' : 'DEPLOY →';
+        meta.appendChild(action);
+
+        if (bestScore > 0) {
+          const scoreEl = document.createElement('span');
+          scoreEl.className = 'sector-card-score';
+          scoreEl.textContent = `BEST ${bestScore}${bestRank ? ` · ${bestRank}` : ''}`;
+          meta.appendChild(scoreEl);
+        }
+
+        card.appendChild(main);
+        card.appendChild(meta);
+
+        card.addEventListener('mouseenter', () => renderSectorPreview(lvl));
+        card.addEventListener('focus', () => renderSectorPreview(lvl));
+        card.addEventListener('click', () => {
+          game.playUiSound();
+          game.setSelectedLevel(lvl);
+          progressStore.setCurrentLevel(lvl);
+          syncProgressPills();
+          renderSectorPreview(lvl);
+          closePanel();
+          enterWard(false);
+        });
+
+        levelSelectGrid.appendChild(card);
+      }
+
+      if (levelSelectSealedNote) {
+        const remaining = 5 - visibleLevels.length;
+        levelSelectSealedNote.classList.toggle('is-complete', allFiveCompleted);
+        levelSelectSealedNote.textContent = allFiveCompleted
+          ? 'ALL 5 SECTORS COMPLETED — FULL 5-LEVEL SELECTION UNLOCKED.'
+          : remaining > 0
+            ? `${remaining} SECTOR${remaining > 1 ? 'S' : ''} SEALED — COMPLETE ALL 5 LEVELS TO UNLOCK FULL 5-LEVEL SELECTION.`
+            : 'FINAL SECTOR UNLOCKED — CLEAR SECTOR 05 TO COMPLETE ALL 5 LEVELS.';
+      }
     };
 
     const openPanel = (panelId) => {
       const meta = PANEL_META[panelId];
       if (!meta) return;
+
+      if (panelId === 'panel-levels') {
+        renderLevelSelectModal();
+      }
 
       activePanelId = panelId;
       if (menuModalEyebrow) menuModalEyebrow.textContent = meta.eyebrow;
@@ -443,9 +536,7 @@
         if (hudLevelTag) {
           hudLevelTag.textContent = levelName.replace(': ', ' · ');
         }
-        levelPills.forEach((pill) => {
-          pill.classList.toggle('is-selected', Number(pill.getAttribute('data-level')) === level);
-        });
+        renderSectorPreview(level);
       },
       onRoomChange: (roomName) => {
         activeRoomName = roomName;
@@ -761,22 +852,6 @@
       }
     };
 
-    levelPills.forEach((pill) => {
-      const pillLevel = Number(pill.getAttribute('data-level'));
-      pill.addEventListener('mouseenter', () => renderSectorPreview(pillLevel));
-      pill.addEventListener('focus', () => renderSectorPreview(pillLevel));
-      pill.addEventListener('mouseleave', () => renderSectorPreview(game.selectedLevel));
-      pill.addEventListener('click', () => {
-        if (!progressStore.isUnlocked(pillLevel)) return;
-        game.playUiSound();
-        game.setSelectedLevel(pillLevel);
-        progressStore.setCurrentLevel(pillLevel);
-        syncProgressPills();
-        renderSectorPreview(pillLevel);
-        levelPills.forEach((btn) => btn.classList.toggle('is-selected', btn === pill));
-      });
-    });
-
     titleScreen?.addEventListener('pointermove', (event) => {
       if (event.pointerType === 'touch' || game.state.mode !== GAME_STATES.TITLE) return;
       const rect = titleScreen.getBoundingClientRect();
@@ -803,7 +878,7 @@
 
     playButton?.addEventListener('click', () => {
       game.playUiSound();
-      enterWard(false);
+      openPanel('panel-levels');
     });
     muteButton?.addEventListener('click', toggleMute);
     pauseButton?.addEventListener('click', () => {
@@ -999,9 +1074,6 @@
       game.setSelectedLevel(1);
       syncProgressPills();
       renderSectorPreview(1);
-      levelPills.forEach((btn) =>
-        btn.classList.toggle('is-selected', Number(btn.getAttribute('data-level')) === 1)
-      );
       if (game.state.mode !== GAME_STATES.TITLE) {
         game.reset();
       }
@@ -1140,12 +1212,15 @@
           game.state.mode === GAME_STATES.TITLE &&
           !(
             document.activeElement instanceof HTMLButtonElement &&
-            (document.activeElement.hasAttribute('data-panel') ||
-              document.activeElement.hasAttribute('data-level'))
+            document.activeElement.hasAttribute('data-panel')
           )
         ) {
           event.preventDefault();
-          enterWard(document.activeElement === continueButton);
+          if (document.activeElement === continueButton) {
+            enterWard(true);
+          } else {
+            openPanel('panel-levels');
+          }
         }
       },
       { capture: true }
@@ -1153,12 +1228,6 @@
 
     applySettings(settings);
     game.setSelectedLevel(progressStore.data.currentLevel);
-    levelPills.forEach((btn) =>
-      btn.classList.toggle(
-        'is-selected',
-        Number(btn.getAttribute('data-level')) === progressStore.data.currentLevel
-      )
-    );
     syncProgressPills();
     renderSectorPreview(progressStore.data.currentLevel);
     game.init();
